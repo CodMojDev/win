@@ -9,6 +9,20 @@ class Edit(Control):
     Win32 Edit common control.
     """
     
+    class ExtendedStyles(BitGroup):
+        edit: 'Edit'
+        
+        def __init__(self, edit: 'Edit'):
+            self.edit = edit
+            
+        @property
+        def value(self) -> int:
+            return self.edit.send(EM_GETEXTENDEDSTYLE)
+        
+        @value.setter
+        def value(self, value: int):
+            self.edit.send(EM_SETEXTENDEDSTYLE, value, value)
+    
     on_update: MultiEvent
     on_edit_vscroll: MultiEvent
     on_edit_hscroll: MultiEvent
@@ -17,6 +31,7 @@ class Edit(Control):
     on_out_of_memory: MultiEvent
     on_realigned_to_rtl: MultiEvent
     on_realigned_to_ltr: MultiEvent
+    extended_styles: ExtendedStyles
     
     def __init__(self, width: int, height: int, parent: int | HWND, 
                  identifier: int | HMENU, text: str = '', readonly: bool = False):
@@ -38,6 +53,7 @@ class Edit(Control):
         self.on_realigned_to_ltr = MultiEvent()
         self.on_out_of_memory = MultiEvent()
         self.on_limit_reached = MultiEvent()
+        self.extended_styles = self.ExtendedStyles(self)
             
     @property
     def selection(self) -> tuple[int, int]:
@@ -126,6 +142,48 @@ class Edit(Control):
     @number.setter
     def number(self, number: int):
         self.text = str(number)
+    
+    @property
+    def zoom(self) -> float:
+        numerator = DWORD()
+        denominator = DWORD()
+        self.send(EM_GETZOOM, byref(numerator), byref(denominator))
+        return numerator.value / denominator.value
+    
+    @zoom.setter
+    def zoom(self, zoom: float):
+        self.send(EM_SETZOOM, round(zoom * 100), 100)
+    
+    def line_from_char(self, char: int) -> int:
+        return self.send(EM_LINEFROMCHAR, char)
+    
+    def line_index(self, line: int) -> int:
+        return self.send(EM_LINEINDEX, line)
+    
+    def limit(self, limit: int):
+        self.send(EM_LIMITTEXT, limit)
+    
+    @property
+    def undoable(self) -> bool:
+        return self.send(EM_CANUNDO) == TRUE
+    
+    def undo(self):
+        self.send(EM_UNDO)
+    
+    def paste(self):
+        self.send(WM_PASTE)
+    
+    def clear_selected(self):
+        self.send(WM_CLEAR)
+    
+    def copy_selected(self):
+        self.send(WM_COPY)
+    
+    def cut_selected(self):
+        self.send(WM_CUT)
+        
+    def replace_selection(self, string: str, undoable: bool = True):
+        self.send(EM_REPLACESEL, undoable, string)
     
     def parent_window_on_command(self, identifier: int, notify_code: int, hwnd: int):
         if identifier == self.identifier:

@@ -1048,6 +1048,9 @@ class JObject(metaclass=JInteropMeta):
         jStdClass = env.FindClass(jniNativeName)
         if jStdClass:
             return jStdClass
+        if env.ExceptionCheck():
+            env.ExceptionDescribe()
+            env.ExceptionClear()
         if isinstance(nativeName, bytes):
             raise RuntimeError(f'Class "{nativeName}" not found in JNI, providen name in bytes (only JNI).')
         jClassName = env.NewString(nativeName.replace('/', '.'), len(nativeName))

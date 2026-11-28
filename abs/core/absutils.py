@@ -16,6 +16,9 @@ def _abs_is_main(stack_level: int = 0) -> bool:
     # check upper frame + stack_level is running as main script (standard __name__ == __main__ check)
     return get_py_frame(1 + stack_level).f_locals['__name__'] == '__main__'
 
+def script_relative(path: str) -> str:
+    return os.path.abspath(os.path.normpath(os.path.join(os.path.dirname(get_caller_frame().f_globals['__file__']), path)))
+
 class Abs:
     """
     Main WinAbs class for entry points and threads.
@@ -166,9 +169,10 @@ class Abs:
         """
         Run the WinAbs entry point.
         """
-        
-        if _abs_is_main(1): return entry_point(*args, **kwargs)
-        return None
+        result = None
+        if _abs_is_main(1):
+            result = entry_point(*args, **kwargs)
+        return result
     
     @staticmethod
     def run_async(entry_point: Callable, *args, **kwargs) -> 'Abs.Thread':

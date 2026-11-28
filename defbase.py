@@ -193,7 +193,9 @@ __all__ = [
     "DEFB_POLICY_RAISEONNULLCALL",
     "DEFB_POLICY_RAISEONNULLLIBRARY",
     "NullLibrary",
-    "i_cast_structure_reowner"
+    "i_cast_structure_reowner",
+    "foreign_to_ifunction",
+    "ifunction_to_prototype"
 ]
 
 # # # # # # # # # # # # # # # # # # #
@@ -1010,7 +1012,7 @@ def defb_dbg_trace(message: str = '', trace_id: int = -1,
         _defb_state._provider = wet_trace.WET_PROVIDER('DEFB')
     wet_trace.dbg_trace(_defb_state._provider, message, trace_id, level, up_stack+1)
 
-from ctypes import WINFUNCTYPE
+from ctypes import WINFUNCTYPE, CFUNCTYPE, PYFUNCTYPE
 
 class VirtualTable:
     """
@@ -1120,7 +1122,8 @@ class VirtualTable:
                 
                 if get_vtable is not None:
                     field_name = get_vtable()
-                defb_dbg_trace(f'(vtable {self.name}) Called {format_qualname(f.__qualname__)}, vtable field {field_name}', up_stack=(1 + (3 if intermediate_method else 0)))
+                if not kwargs.get('_wt_suppress_trace', False):
+                    defb_dbg_trace(f'(vtable {self.name}) Called {format_qualname(f.__qualname__)}, vtable field {field_name}', up_stack=(1 + (3 if intermediate_method else 0) + kwargs.get('_wt_virt_up_stack', 0)))
                 
                 # get vtable in memory and method address
                 vtable = i_cast(getattr(f_self, field_name), 
@@ -1137,7 +1140,12 @@ class VirtualTable:
                     callback.argtypes = (THIS, *args)
                 
                 # call method in THISCALL notation
-                result = callback(byref(f_self), *f_args)
+                redirection_self = getattr(f_self, '_defb_redirection_self', None)
+                if redirection_self is not None:
+                    p_self = byref(redirection_self)
+                else:
+                    p_self = byref(f_self)
+                result = callback(p_self, *f_args)
                 
                 if IMarshaller.is_marshaller(result_function):
                     return IMarshaller.call_marshaller(result, result_function)
@@ -1247,7 +1255,7 @@ class WinWarning(Warning):
     Windows Warning
     """
 
-def is_null(function: IFunction) -> bool:
+def is_null(function: Callable | IFunction) -> bool:
     """
     Check the exported function from `W_CDLL` is NULL.
     """
@@ -1255,6 +1263,12 @@ def is_null(function: IFunction) -> bool:
     if defb_function is not None:
         return is_null(defb_function)
     return isinstance(function, NullFunction)
+
+def foreign_to_ifunction(function: Callable | IFunction) -> IFunction:
+    """
+    Get the underlying `IFunction` from foreign `Callable` function.
+    """
+    return getattr(function, '_defb_function')
 
 class NullFunction:
     __slots__ = ('library', '_name')
@@ -1468,6 +1482,17 @@ def format_qualname(qualname: str) -> str:
     if qualname.endswith('__init__'):
         return 'new ' + qualname[:-10]
     return qualname
+
+_WTP = TypeVar('_WTP', bound=CFuncPtr)
+
+def ifunction_to_prototype(f: IFunction) -> _WTP:
+    if f._flags_ == FUNCFLAG_PYTHONAPI:
+        return PYFUNCTYPE(f.restype, *f._argtypes_)
+    elif f._flags_ == FUNCFLAG_STDCALL:
+        return WINFUNCTYPE(f.restype, *f.argtypes)
+    elif f._flags_ == FUNCFLAG_CDECL:
+        return CFUNCTYPE(f.restype, *f.argtypes)
+    raise RuntimeError('Unknown flags.')
 
 def foreign_optimized(ret: type,
                       *args: type,

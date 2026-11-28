@@ -363,6 +363,25 @@ def TlGetIterator(itf: IT, enumerator: type[IT], value_type: type[WT]) -> TL_ITE
     """
     return TL_ITERATOR[value_type](TlQueryInterface(enumerator, itf))
 
+class TL_COM_INITIALIZER:
+    """
+    COM Initializer.
+    """
+    
+    def __init__(self, coinit: int = COINIT_APARTMENTTHREADED):
+        hr = CoInitializeEx(NULL, coinit)
+        if FAILED(hr) and hr != RPC_E_CHANGED_MODE:
+            raise COMError(hr)
+    
+    def __del__(self):
+        CoUninitialize()
+
+def TlInitCOM(coinit: int = COINIT_APARTMENTTHREADED):
+    """
+    Initialize COM.
+    """
+    get_caller_frame().f_locals['_tl_com_initializer'] = TL_COM_INITIALIZER(coinit)
+
 class TL_GUARD_OBJECT:
     pass
 
@@ -391,6 +410,20 @@ def TlAddRefGuardMultiEx(holder: Any, itf: IT):
     itf = TlGetInterface(itf)
     i_setattr(holder, f'_tl_ref_guard_{itf.addressof()}', _TL_REF_GUARD(itf))
 
+TLSIG_REFGUARD = 0x1
+
+def TlAddRefGuardMultiCheckableEx(holder: Any, itf: IT) -> bool:
+    """
+    Indirectly add ref-guard of interface to any guard holder object with multiple guarding support and check of previously setted guard.
+    """
+    itf = TlGetInterface(itf)
+    if hasattr(itf, f'_tl_ref_guard_{itf.addressof()}'):
+        return False
+    if hasattr(itf, '_tl_signal_flags') and (getattr(itf, '_tl_signal_flags') & TLSIG_REFGUARD):
+        return False
+    i_setattr(holder, f'_tl_ref_guard_{itf.addressof()}', _TL_REF_GUARD(itf))
+    return True
+
 def TlHoldInterface(itf: IT):
     """
     Add ref to interface and add ref-guard to interface.
@@ -400,6 +433,28 @@ def TlHoldInterface(itf: IT):
     TlAddRefGuard(itf)
     
     return itf
+
+class _TL_BSTR_GUARD:
+    bstr: LPWSTR
+    
+    def __init__(self, bstr: LPWSTR):
+        self.bstr = bstr
+    
+    def __del__(self):
+        if self.bstr:
+            SysFreeString(self.bstr)
+
+def TlAddBSTRGuard(bstr: LPWSTR):
+    """
+    Add ref-guard to BSTR.
+    """
+    TlAddBSTRGuardEx(bstr, bstr)
+
+def TlAddBSTRGuardEx(holder: Any, bstr: LPWSTR):
+    """
+    Indirectly add ref-guard of BSTR to any guard holder object.
+    """
+    i_setattr(holder, f'_tl_bstr_guard_{addressof(bstr)}', _TL_BSTR_GUARD(bstr))
 
 def TlGetRefCount(itf: IT):
     """
@@ -746,17 +801,36 @@ def TlCopyVtableEx(self, virtual_table: VirtualTable):
     """
     Indirectly copy virtual table.
     """
+    TlCopyVtableEx2(self, virtual_table, self)
+
+def TlCopyVtableEx2(self, virtual_table: VirtualTable, object_to):
+    """
+    Indirectly copy virtual table to another interface.
+    """
+    TlCopyVtableEx3(self, virtual_table, object_to, True)
+
+def TlCopyVtableEx3(self, virtual_table: VirtualTable, object_to, initialize: bool = True):
+    """
+    Indirectly copy virtual table to another interface with initialize control.
+    """
     vtableOld = TlGetVtablePtrEx(self, virtual_table)
-    TlInitVtableEx(self, virtual_table)
-    memmove(TlGetVtablePtrEx(self, virtual_table), vtableOld, 
+    if initialize:
+        TlInitVtableEx(object_to, virtual_table)
+    memmove(TlGetVtablePtrEx(object_to, virtual_table), vtableOld, 
             sizeof(virtual_table.VType))
-    
+
 def TlCopyVtable(self): 
     """
     Copy virtual table by local context.
     """
     TlCopyVtableEx(self, TlContext_GetVtable())
-    
+
+def TlInstallRedirectionSelf(self, redirection):
+    """
+    Install the vtable self-redirection to object.
+    """
+    setattr(self, '_defb_redirection_self', redirection)
+
 def TlGetMethodPtrEx(self, method_name: str, virtual_table: VirtualTable) -> int:
     """
     Indiectly get the method pointer in virtual table.

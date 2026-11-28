@@ -10,6 +10,9 @@ from win.com.oleidl import *
 from .core.io import *
 from .core.handle import *
 
+# Windows Shell API
+from win.shellapi import DragQueryFileW
+
 # DataExchange HRESULTS
 DV_E_TYMED = HRESULT(0x80040069).value
 DV_E_DVASPECT = HRESULT(0x8004016B).value
@@ -156,6 +159,13 @@ class DataObject(IDataObject):
         if FAILED(hr): raise COMError(hr)
         return tuple(TL_ITERATOR[FormatEtc](pEnumerator))
     
+    def try_format(self, format_etc: FormatEtc) -> bool:
+        """
+        Try FormatEtc on data object.
+        """
+        hr = self.QueryGetData(format_etc.ref())
+        return hr == S_OK
+    
     def EnumFormatEtc_Impl(self, dwDirection: int, ppenumFormatEtc: IDoublePtr[IEnumFORMATETC]) -> int: 
         if not ppenumFormatEtc:
             return E_POINTER
@@ -231,6 +241,23 @@ class DataObject(IDataObject):
         CUnknown.__init__(self)
         CComObject.InitComObject(self)
         self.implement_interface(IDataObject)
+        
+    @property
+    def file(self) -> str:
+        return self.files[0]
+        
+    @property
+    def files(self) -> list[str]:
+        memory: GlobalIO = self.get(FormatEtc(CF_HDROP))
+        count = DragQueryFileW(memory.handle, -1, NULL, 0)
+        paths = []
+        for i in range(count):
+            length = DragQueryFileW(memory.handle, i, NULL, 0)
+            if length > 0:
+                path = create_unicode_buffer(length + 1)
+                DragQueryFileW(memory.handle, i, path, length + 1)
+                paths.append(path.value)
+        return paths
 
 @kernel32.foreign(UINT)
 def GetOEMCP() -> int: ...

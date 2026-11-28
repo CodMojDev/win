@@ -1,4 +1,6 @@
 from typing import Callable, Any
+from win.defbase import IInterface, IHasInit
+import functools
 
 class Priority:
     _PrivateMinPriority = 0xfafafa_abcdef_fafafa
@@ -90,6 +92,11 @@ class MultiEvent:
         Clear the event.
         """
         self._callbacks.clear()
+    
+    def subscribed(self, callback: EventCallback | Callable) -> bool:
+        if not isinstance(callback, EventCallback):
+            callback = EventCallback(callback)
+        return callback in self._callbacks
         
 class SingleEvent:
     """
@@ -140,3 +147,80 @@ class SingleEvent:
         Check event is empty.
         """
         return self._callback is None
+
+class CompositeSingleEvent:
+    """
+    Event with single callback subscriber.
+    """
+    _callbacks: list[Callable]
+    _blocked: bool
+    
+    def __init__(self):
+        self._callbacks = []
+        self._blocked = False
+    
+    def add(self, callback: Callable) -> int:
+        """
+        Add a callback to a composite single event.
+        Pass returned value into `remove` method for delete a callback.
+        """
+        index = len(self._callbacks)
+        self._callbacks.append(callback)
+        return index
+    
+    def remove(self, index: int):
+        """
+        Remove a callback from a composite single event.
+        Index must have been returned from `add` method.
+        """
+        self._callbacks.pop(index)
+        
+    def execute(self, *args, **kwargs) -> Any:
+        """
+        Execute the event.
+        """
+        if self._blocked or not self._callbacks:
+            return None
+        for callback in self._callbacks[:-1]:
+            callback(*args, **kwargs)
+        return self._callbacks[-1](*args, **kwargs)
+    
+    def block(self):
+        """
+        Temporarily prevent the event callback subscribers from execution.
+        """
+        self._blocked = True
+        
+    def unblock(self):
+        """
+        Unblock the event.
+        """
+        self._blocked = False
+        
+    def clear(self):
+        """
+        Clear the event.
+        """
+        self._callbacks.clear()
+        
+    def empty(self) -> bool:
+        """
+        Check event is empty.
+        """
+        return not not self._callbacks
+
+class IPropertyChangedNotifySink(IInterface):
+    on_property_changed: MultiEvent
+    
+    def __new__(cls, *args, **kwargs):
+        x = super().__new__(cls)
+        x.on_property_changed = MultiEvent()
+        return x
+    
+def property_with_notify(f: Callable):
+    @functools.wraps(f)
+    def _property_with_notify(self: IPropertyChangedNotifySink, *args):
+        result = f(self, *args)
+        self.on_property_changed.execute(self, f.__name__)
+        return result
+    return _property_with_notify

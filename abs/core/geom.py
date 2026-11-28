@@ -205,7 +205,7 @@ class Size(SIZE, CStructure):
         V = GraphicUtils.size(V)
         return Size(self.cx * V.cx, self.cy * V.cy)
     
-    def __floordiv__(self, V) -> 'SIze':
+    def __floordiv__(self, V) -> 'Size':
         if isinstance(V, (int, float)): # scalar floor division
             return Size(self.cx // round(V), self.cy // round(V))
         # otherwise size floor division

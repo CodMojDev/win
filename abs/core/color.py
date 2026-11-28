@@ -3,6 +3,7 @@ from win.winuser import *
 from typing import TypeVar
 from typing import Self
 from .geom import *
+from .event import *
 
 class Color:
     @classmethod
@@ -13,7 +14,62 @@ class Color:
         
         return Color.BGR(GetSysColor(index))
     
-    class IColor(IHasInit):
+    class IConvertibleColor(IInterface):
+        @interface_abstract_method
+        def rgb(self) -> 'Color.RGB':
+            """
+            Convert color into RGB.
+            """
+        
+        @interface_abstract_method
+        def bgr(self) -> 'Color.BGR':
+            """
+            Convert color into BGR.
+            """
+        
+        @interface_abstract_method
+        def rgba(self) -> 'Color.RGBA':
+            """
+            Convert color into RGBA.
+            """
+        
+        @interface_abstract_method
+        def argb(self) -> 'Color.ARGB':
+            """
+            Convert color into ARGB.
+            """
+        
+        @interface_abstract_method
+        def abgr(self) -> 'Color.ABGR':
+            """
+            Convert color into ABGR.
+            """
+        
+        @interface_abstract_method
+        def bgra(self) -> 'Color.BGRA':
+            """
+            Convert color into BGRA.
+            """
+        
+        @interface_abstract_method
+        def gl(self) -> 'Color.GLColor':
+            """
+            Convert color into OpenGL format.
+            """
+        
+        @interface_abstract_method
+        def hsl(self) -> 'Color.HSL':
+            """
+            Convert color into HSL.
+            """
+        
+        @interface_abstract_method
+        def hsv(self) -> 'Color.HSV':
+            """
+            Convert color into HSV.
+            """
+    
+    class IColor(IConvertibleColor, IPropertyChangedNotifySink, IHasInit):
         """
         Abstract class for interfacing color functionality.
         """
@@ -25,6 +81,8 @@ class Color:
         def length(cls) -> int: ...
         
         def __init__(self, value: int = 0):
+            if self.__class__.__qualname__ == "Color.IColor" and self.__class__.__module__ == "win.abs.core.color":
+                raise RuntimeError(f"'Color.IColor.__init__' method is abstract.")
             self.value = value
         
         @interface_abstract_method
@@ -44,52 +102,24 @@ class Color:
         def color(self, r: int, g: int, b: int) -> 'Color.IColor': ...
 
         def rgb(self) -> 'Color.RGB':
-            """
-            Convert color into RGB.
-            """
-            
             return Color.RGB.color(self.r, self.g, self.b)
         
         def bgr(self) -> 'Color.BGR':
-            """
-            Convert color into BGR.
-            """
-            
             return Color.BGR.color(self.r, self.g, self.b)
         
         def rgba(self) -> 'Color.RGBA':
-            """
-            Convert color into RGBA.
-            """
-            
             return Color.RGBA.color(self.r, self.g, self.b, 0xff)
         
         def argb(self) -> 'Color.ARGB':
-            """
-            Convert color into ARGB.
-            """
-            
             return Color.ARGB.color(self.r, self.g, self.b, 0xff)
         
         def abgr(self) -> 'Color.ABGR':
-            """
-            Convert color into ABGR.
-            """
-            
             return Color.ABGR.color(self.r, self.g, self.b, 0xff)
         
         def bgra(self) -> 'Color.BGRA':
-            """
-            Convert color into BGRA.
-            """
-            
             return Color.BGRA.color(self.r, self.g, self.b, 0xff)
         
         def gl(self) -> 'Color.GLColor':
-            """
-            Convert color into OpenGL format.
-            """
-            
             return self.rgba().gl()
         
         def __index__(self) -> int:
@@ -147,10 +177,6 @@ class Color:
             return self.value != other.value
         
         def hsl(self) -> 'Color.HSL':
-            """
-            Convert color into HSL.
-            """
-            
             r_norm = self.r / 255
             g_norm = self.g / 255
             b_norm = self.b / 255
@@ -230,11 +256,41 @@ class Color:
             """
             luminance = ((0.299 * self.r) + (0.587 * self.g) + (0.114 * self.b)) / 255
             return luminance <= 0.5
+        
+        def hsv(self) -> 'Color.HSV':
+            r_norm = self.r / 255
+            g_norm = self.g / 255
+            b_norm = self.b / 255
+            maximum = max(r_norm, g_norm, b_norm)
+            minimum = min(r_norm, g_norm, b_norm)
+            delta = maximum - minimum
+            if delta == 0:
+                hue = 0
+            elif maximum == r_norm:
+                hue = (((g_norm - b_norm) / delta) % 6) / 6
+            elif maximum == g_norm:
+                hue = (((b_norm - r_norm) / delta) + 2) / 6
+            elif maximum == b_norm:
+                hue = (((r_norm - g_norm) / delta) + 4) / 6
+            else:
+                hue = 0
+            value = maximum
+            if maximum == 0:
+                saturation = 0
+            else:
+                saturation = delta / maximum
+            return Color.HSV(hue, saturation, value)
 
     class IColorAlpha(IColor):
         """
         Abstract class for interfacing color functionality with alpha channel.
         """
+        
+        def __init__(self, value: int = 0):
+            if self.__class__.__qualname__ == "Color.IColorAlpha" and self.__class__.__module__ == "win.abs.core.color":
+                raise RuntimeError(f"'Color.IColorAlpha.__init__' method is abstract.")
+            super().__init__(value)
+            self.on_a_changed = MultiEvent()
         
         @interface_abstract_method
         @property
@@ -288,14 +344,17 @@ class Color:
             return self.value & 0xff
         
         @r.setter
+        @property_with_notify
         def r(self, r: int):
             self.value = (r << 8 | self.g) << 8 | self.b
         
         @g.setter
+        @property_with_notify
         def g(self, g: int):
             self.value = (self.r << 8 | g) << 8 | self.b
         
         @b.setter
+        @property_with_notify
         def b(self, b: int):
             self.value = (self.r << 8 | self.g) << 8 | b
         
@@ -317,10 +376,6 @@ class Color:
         @classmethod
         def color(cls, r: int, g: int, b: int, a: int) -> 'Color.RGBA':
             return cls(((r << 8 | g) << 8 | b) << 8 | a)
-        
-        @property
-        def a(self) -> int: 
-            return self.value & 0xff
 
         @property
         def r(self) -> int:
@@ -334,19 +389,27 @@ class Color:
         def b(self) -> int:
             return self.value >> 8 & 0xff
         
+        @property
+        def a(self) -> int: 
+            return self.value & 0xff
+        
         @r.setter
+        @property_with_notify
         def r(self, r: int):
             self.value = ((r << 8 | self.g) << 8 | self.b) << 8 | self.a
         
         @g.setter
+        @property_with_notify
         def g(self, g: int):
             self.value = ((self.r << 8 | g) << 8 | self.b) << 8 | self.a
         
         @b.setter
+        @property_with_notify
         def b(self, b: int):
             self.value = ((self.r << 8 | self.g) << 8 | b) << 8 | self.a
 
         @a.setter
+        @property_with_notify
         def a(self, a: int):
             self.value = ((self.r << 8 | self.g) << 8 | self.b) << 8 | a
         
@@ -382,14 +445,17 @@ class Color:
             return self.value & 0xff
         
         @b.setter
+        @property_with_notify
         def b(self, b: int):
             self.value = (b << 8 | self.g) << 8 | self.r
         
         @g.setter
+        @property_with_notify
         def g(self, g: int):
             self.value = (self.b << 8 | g) << 8 | self.r
         
         @r.setter
+        @property_with_notify
         def r(self, r: int):
             self.value = (self.b << 8 | self.g) << 8 | r
         
@@ -429,18 +495,22 @@ class Color:
             return self.value & 0xff
         
         @b.setter
+        @property_with_notify
         def b(self, b: int):
             self.value = ((b << 8 | self.g) << 8 | self.r) << 8 | self.a
         
         @g.setter
+        @property_with_notify
         def g(self, g: int):
             self.value = ((self.b << 8 | g) << 8 | self.r) << 8 | self.a
         
         @r.setter
+        @property_with_notify
         def r(self, r: int):
             self.value = ((self.b << 8 | self.g) << 8 | r) << 8 | self.a
 
         @a.setter
+        @property_with_notify
         def a(self, a: int):
             self.value = ((self.b << 8 | self.g) << 8 | self.r) << 8 | a
         
@@ -477,18 +547,22 @@ class Color:
             return self.value & 0xff
         
         @a.setter
+        @property_with_notify
         def a(self, a: int):
             self.value = ((a << 8 | self.r) << 8 | self.g) << 8 | self.b
             
         @r.setter
+        @property_with_notify
         def r(self, r: int):
             self.value = ((self.a << 8 | r) << 8 | self.g) << 8 | self.b
         
         @g.setter
+        @property_with_notify
         def g(self, g: int):
             self.value = ((self.a << 8 | self.r) << 8 | g) << 8 | self.b
         
         @b.setter
+        @property_with_notify
         def b(self, b: int):
             self.value = ((self.a << 8 | self.r) << 8 | self.g) << 8 | b
         
@@ -528,18 +602,22 @@ class Color:
             return self.value & 0xff
         
         @a.setter
+        @property_with_notify
         def a(self, a: int):
             self.value = ((a << 8 | self.b) << 8 | self.g) << 8 | self.r
         
         @b.setter
+        @property_with_notify
         def b(self, b: int):
             self.value = ((self.a << 8 | b) << 8 | self.g) << 8 | self.r
         
         @g.setter
+        @property_with_notify
         def g(self, g: int):
             self.value = ((self.a << 8 | self.b) << 8 | g) << 8 | self.r
         
         @r.setter
+        @property_with_notify
         def r(self, r: int):
             self.value = ((self.a << 8 | self.b) << 8 | self.g) << 8 | r
         
@@ -549,10 +627,14 @@ class Color:
         def abgr(self) -> 'Color.ABGR':
             return self
         
-    class HSL:
+    class HSL(IConvertibleColor, IPropertyChangedNotifySink, IHasInit):
         """
         HSL Representation of color.
         """
+        
+        _hue: float
+        _saturation: float
+        _luminance: float
         
         @classmethod
         def color(cls, r: int, g: int, b: int) -> 'Color.HSL':
@@ -563,21 +645,48 @@ class Color:
             return cls(h / 360, s / 100, l / 100)
         
         def __init__(self, hue: float = 0.0, saturation: float = 0.0, luminance: float = 0.0):
-            self.hue = hue
-            self.saturation = saturation
-            self.luminance = luminance
-            
+            self._hue = hue
+            self._saturation = saturation
+            self._luminance = luminance
+        
+        @property
+        def hue(self) -> float:
+            return self._hue
+        
+        @hue.setter
+        @property_with_notify
+        def hue(self, hue: float):
+            self._hue = hue
+        
+        @property
+        def saturation(self) -> float:
+            return self._saturation
+        
+        @saturation.setter
+        @property_with_notify
+        def saturation(self, saturation: float):
+            self._saturation = saturation
+        
+        @property
+        def luminance(self) -> float:
+            return self._luminance
+        
+        @luminance.setter
+        @property_with_notify
+        def luminance(self, luminance: float):
+            self._luminance = luminance
+        
         @property
         def h(self) -> int:
-            return round(self.hue)
+            return round(self._hue * 360.0)
         
         @h.setter
         def h(self, h: int):
-            self.hue = h
+            self.hue = h / 360.0
         
         @property
         def s(self) -> int:
-            return round(self.saturation * 100)
+            return round(self._saturation * 100)
         
         @s.setter
         def s(self, s: int):
@@ -585,7 +694,7 @@ class Color:
         
         @property
         def l(self) -> int:
-            return round(self.luminance * 100)
+            return round(self._luminance * 100)
         
         @l.setter
         def l(self, l: int):
@@ -605,13 +714,13 @@ class Color:
             Convert color into RGB.
             """
             
-            r = MathUtil.clamp(abs(self.hue * 6.0 - 3.0) - 1.0, 0.0, 1.0)
-            g = MathUtil.clamp(2.0 - abs(self.hue * 6.0 - 2.0), 0.0, 1.0)
-            b = MathUtil.clamp(2.0 - abs(self.hue * 6.0 - 4.0), 0.0, 1.0)
-            c = (1.0 - abs(2.0 * self.luminance - 1.0)) * self.saturation
-            r = (r - 0.5) * c + self.luminance
-            g = (g - 0.5) * c + self.luminance
-            b = (b - 0.5) * c + self.luminance
+            r = MathUtil.clamp(abs(self._hue * 6.0 - 3.0) - 1.0, 0.0, 1.0)
+            g = MathUtil.clamp(2.0 - abs(self._hue * 6.0 - 2.0), 0.0, 1.0)
+            b = MathUtil.clamp(2.0 - abs(self._hue * 6.0 - 4.0), 0.0, 1.0)
+            c = (1.0 - abs(2.0 * self._luminance - 1.0)) * self._saturation
+            r = (r - 0.5) * c + self._luminance
+            g = (g - 0.5) * c + self._luminance
+            b = (b - 0.5) * c + self._luminance
             return Color.RGB.color(int(r * 255), int(g * 255), int(b * 255))
         
         def rgba(self) -> 'Color.RGBA':
@@ -655,13 +764,19 @@ class Color:
             """
             return self
         
+        def hsv(self) -> 'Color.HSV':
+            """
+            Convert color into HSV.
+            """
+            return self.rgb().hsv()
+        
         def gl(self) -> 'Color.GLColor':
             """
             Convert color into OpenGL format (by HSL->RGBA->OpenGL conversion).
             """
             return Color.GLColor(self.rgba())
     
-    class GLColor:
+    class GLColor(IConvertibleColor, IPropertyChangedNotifySink, IHasInit):
         """
         OpenGL format color representation.
         """
@@ -675,6 +790,7 @@ class Color:
             return self.value.r / 255
         
         @r.setter
+        @property_with_notify
         def r(self, r: float):
             self.value.r = int(r * 255)
         
@@ -683,6 +799,7 @@ class Color:
             return self.value.g / 255
         
         @g.setter
+        @property_with_notify
         def g(self, g: float):
             self.value.g = int(g * 255)
         
@@ -691,6 +808,7 @@ class Color:
             return self.value.b / 255
         
         @b.setter
+        @property_with_notify
         def b(self, b: float):
             self.value.b = int(b * 255)
         
@@ -699,6 +817,7 @@ class Color:
             return self.value.a / 255
         
         @a.setter
+        @property_with_notify
         def a(self, a: float):
             self.value.a = int(a * 255)
             
@@ -744,6 +863,12 @@ class Color:
             """
             return self.value.hsl()
         
+        def hsv(self) -> 'Color.HSL':
+            """
+            Convert color into HSV.
+            """
+            return self.value.hsv()
+        
         def gl(self) -> 'Color.GLColor':
             """
             Convert color into OpenGL format.
@@ -752,6 +877,154 @@ class Color:
         
         def __eq__(self, color: TUnion['Color.IColorAlpha', 'Color.GLColor']) -> bool:
             return self.value == color.gl().value
+        
+    class HSV(IConvertibleColor, IPropertyChangedNotifySink, IHasInit):
+        """
+        HSV Representation of color.
+        """
+        
+        _hue: float
+        _saturation: float
+        _value: float
+        
+        @classmethod
+        def color(cls, r: int, g: int, b: int) -> 'Color.HSV':
+            return Color.RGB.color(r, g, b).hsl()
+        
+        @classmethod
+        def from_hsv(cls, h: float, s: float, v: float):
+            return cls(h / 360, s / 100, v / 100)
+        
+        def __init__(self, hue: float = 0.0, saturation: float = 0.0, value: float = 0.0):
+            self._hue = hue
+            self._saturation = saturation
+            self._value = value
+        
+        @property
+        def hue(self) -> float:
+            return self._hue
+        
+        @hue.setter
+        @property_with_notify
+        def hue(self, hue: float):
+            self._hue = hue
+        
+        @property
+        def saturation(self) -> float:
+            return self._saturation
+        
+        @saturation.setter
+        @property_with_notify
+        def saturation(self, saturation: float):
+            self._saturation = saturation
+        
+        @property
+        def value(self) -> float:
+            return self._value
+        
+        @value.setter
+        @property_with_notify
+        def value(self, value: float):
+            self._value = value
+            
+        @property
+        def h(self) -> int:
+            return round(self._hue * 360.0)
+        
+        @h.setter
+        def h(self, h: int):
+            self.hue = h / 360.0
+        
+        @property
+        def s(self) -> int:
+            return round(self._saturation * 100)
+        
+        @s.setter
+        def s(self, s: int):
+            self.saturation = s / 100.0
+        
+        @property
+        def v(self) -> int:
+            return round(self._value * 100)
+        
+        @v.setter
+        def v(self, v: int):
+            self.value = v / 100.0
+            
+        def __iter__(self):
+            return iter((self.h, self.s, self.v))
+        
+        def __str__(self):
+            return f'({self.h} {self.s} {self.v})'
+            
+        def __repr__(self):
+            return str(self)
+
+        def rgb(self) -> 'Color.RGB':
+            """
+            Convert color into RGB.
+            """
+            
+            r = MathUtil.clamp(abs(self._hue * 6.0 - 3.0) - 1.0, 0.0, 1.0)
+            g = MathUtil.clamp(2.0 - abs(self._hue * 6.0 - 2.0), 0.0, 1.0)
+            b = MathUtil.clamp(2.0 - abs(self._hue * 6.0 - 4.0), 0.0, 1.0)
+            r = (r * self._saturation + 1.0 - self._saturation) * self._value
+            g = (g * self._saturation + 1.0 - self._saturation) * self._value
+            b = (b * self._saturation + 1.0 - self._saturation) * self._value
+            return Color.RGB.color(int(r * 255), int(g * 255), int(b * 255))
+        
+        def rgba(self) -> 'Color.RGBA':
+            """
+            Convert color into RGBA.
+            """
+            
+            return self.rgb().rgba()
+        
+        def bgr(self) -> 'Color.BGR':
+            """
+            Convert color into BGR.
+            """
+            
+            return self.rgb().bgr()
+        
+        def bgra(self) -> 'Color.BGRA':
+            """
+            Convert color into BGRA.
+            """
+            
+            return self.rgb().bgra()
+        
+        def argb(self) -> 'Color.ARGB':
+            """
+            Convert color into ARGB.
+            """
+            
+            return self.rgb().argb()
+        
+        def abgr(self) -> 'Color.ABGR':
+            """
+            Convert color into ABGR.
+            """
+            
+            return self.rgb().abgr()
+        
+        def hsl(self) -> 'Color.HSL':
+            """
+            Convert color into HSL.
+            """
+            return self.rgb().hsl()
+        
+        def hsv(self) -> 'Color.HSV':
+            """
+            Convert color into HSV.
+            """
+            return self
+        
+        def gl(self) -> 'Color.GLColor':
+            """
+            Convert color into OpenGL format (by HSV->RGBA->OpenGL conversion).
+            """
+            return Color.GLColor(self.rgba())
 
     class ID:
         ActiveBorder = 1

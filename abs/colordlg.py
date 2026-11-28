@@ -10,6 +10,8 @@ class ColorDialog(Window):
     choose_color: CHOOSECOLORW
     pfnHookProc: FARPROC
     cust_colors: IArray[int]
+    _DARK_MODE_CALLBACK: ClassVar[Callable[[int, int, int, int], int] | None] = None
+    _dark_mode_support: bool
     
     def __init__(self, owner: int | HANDLE = NULL, 
                  full_open: bool = False, show_help: bool = False, 
@@ -51,6 +53,10 @@ class ColorDialog(Window):
             self.choose_color.hInstance = PtrUtil.get_address(template)
     
         self.on_message = SingleEvent()
+        
+        # support for dark mode
+        from .darkmode import DarkModeWindow
+        self._dark_mode_support = owner is not None and isinstance(owner, DarkModeWindow) and Abs.managed(owner)
     
     @property
     def color(self) -> Color.BGR:
@@ -70,5 +76,9 @@ class ColorDialog(Window):
     def hook_proc(self, hWnd: int, uMsg: int, wParam: int, lParam: int) -> int:
         if uMsg == WM_INITDIALOG:
             self.value = hWnd
+        if self._DARK_MODE_CALLBACK is not None and self._dark_mode_support:
+            result = self._DARK_MODE_CALLBACK(hWnd, uMsg, wParam, lParam)
+            if result is not None:
+                return result
         if self.on_message.empty(): return FALSE
         return self.on_message.execute(hWnd, uMsg, wParam, lParam)

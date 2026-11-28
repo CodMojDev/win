@@ -260,6 +260,9 @@ def StringFromIID(iid: IID, lplpsz: IPointer[LPOLESTR], **kwargs) -> int:
     """
     return delegate(iid.ref(), lplpsz)
 
+class FMTID(GUID):
+    pass
+
 if TYPE_CHECKING:
     from .interfacedef import COMInterface
     from .unknwn import COMClass

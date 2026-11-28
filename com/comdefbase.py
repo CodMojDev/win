@@ -15,6 +15,8 @@ from .errors import *
 
 from typing import Optional, Callable
 
+import gc
+
 def MAKE_HRESULT(sev: int, fac: int, code: int) -> int:
     return HRESULT((ULONG(sev).value<<31) | (ULONG(fac).value<<16) | (ULONG(code).value)).value
 
@@ -212,6 +214,7 @@ def CoUninitialize(**kwargs):
     """
     Closes the COM library on the current thread, unloads all DLLs loaded by the thread, frees any other resources that the thread maintains, and forces all RPC connections on the thread to close.
     """
+    gc.collect()
     com_state.initialized = False
     delegate()
     
@@ -223,6 +226,7 @@ def OleUninitialize(**kwargs):
     disables RPC on the apartment, and frees any resources 
     the apartment maintains.
     """
+    gc.collect()
     com_state.initialized = False
     delegate()
     

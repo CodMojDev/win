@@ -936,7 +936,7 @@ class VisualStyleElement:
     THEME_HANDLES: ClassVar[dict[int | None, dict[str, Theme]]] = {}
     
     @classmethod
-    def refresh(cls, hwnd: int | HANDLE):
+    def refresh(cls, hwnd: int | HANDLE | None = None):
         if hwnd is not None:
             hwnd = PtrUtil.get_address(hwnd)
         themes = cls.THEME_HANDLES.get(hwnd, None)

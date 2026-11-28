@@ -20,6 +20,11 @@ class StatusBar(Control):
             self.sb.send(SB_GETTEXTW, self.index, buf)
             return buf.value
         
+        @text.setter
+        def text(self, text: str):
+            buf = create_unicode_buffer(text)
+            self.sb.send(SB_SETTEXTW, MAKEWORD(self.index, self.sb._draw_mode), buf)
+        
         @property
         def rect(self) -> Rect:
             rc = Rect()

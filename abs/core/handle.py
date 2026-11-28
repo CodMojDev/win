@@ -39,12 +39,16 @@ class BitGroup:
         self.value = value
         
     def add(self, *bits: int):
+        value = self.value
         for bit in bits:
-            self.value |= bit
+            value |= bit
+        self.value = value
         
     def remove(self, *bits: int):
+        value = self.value
         for bit in bits:
-            self.value &= ~bit
+            value &= ~bit
+        self.value = value
         
     def has(self, *bits: int) -> bool:
         bit = 0
@@ -97,6 +101,11 @@ class BitGroup:
         return result
 
 class Sentinel: pass
+
+def _COLOR_TO_BGR(x: int | Color.IConvertibleColor) -> int:
+    if isinstance(x, Color.IConvertibleColor):
+        return x.bgr().value
+    return x
 
 class GDIObjectHandle(Handle):
     def close(self):
@@ -362,7 +371,7 @@ class DC(Handle):
             def __getitem__(self, y: int) -> 'Color.BGR':
                 return Color.BGR(GetPixel(self.dc, self.x, y))
             
-            def __setitem__(self, y: int, color: TUnion[int, 'Color.IColor']):
+            def __setitem__(self, y: int, color: int | Color.IConvertibleColor):
                 self.dc.set_pixel(self.x, y, color)
         
         dc: 'DC'
@@ -633,12 +642,12 @@ class DC(Handle):
         if not ExtTextOutW(self, x, y, options, lpRect, lpString, len(text), lpDx):
             raise WinException()
         
-    def set_pixel(self, x: int, y: int, color: TUnion[int, 'Color.IColor']) -> 'Color.BGR':
+    def set_pixel(self, x: int, y: int, color: int | Color.IConvertibleColor) -> 'Color.BGR':
         """
         Set the pixel by given coordinates to given color.
         """
         
-        crColor = SetPixel(self, x, y, int(color))
+        crColor = SetPixel(self, x, y, _COLOR_TO_BGR(color))
         if crColor == CLR_INVALID:
             raise WinException()
         return Color.BGR(crColor)
@@ -651,20 +660,20 @@ class DC(Handle):
         return Color.BGR(crColor)
     
     @text_color.setter
-    def text_color(self, text_color: TUnion[int, 'Color.IColor']):
+    def text_color(self, text_color: int | Color.IConvertibleColor):
         self.set_text_color(text_color)
     
-    def set_text_color(self, color: TUnion[int, 'Color.IColor']) -> int:
+    def set_text_color(self, color: int | Color.IConvertibleColor) -> int:
         """
         Set the text color.
         """
         
-        crColor = SetTextColor(self, int(color))
+        crColor = SetTextColor(self, _COLOR_TO_BGR(color))
         if crColor == CLR_INVALID:
             raise WinException()
         return crColor
     
-    def set_text_color_ex(self, color: TUnion[int, 'Color.IColor']) -> TransactSelect:
+    def set_text_color_ex(self, color: int | Color.IConvertibleColor) -> TransactSelect:
         """
         Set the text color (context manager).
         """
@@ -678,20 +687,20 @@ class DC(Handle):
         return Color.BGR(crColor)
     
     @bk_color.setter
-    def bk_color(self, bk_color: TUnion[int, 'Color.IColor']):
+    def bk_color(self, bk_color: int | Color.IConvertibleColor):
         self.set_bk_color(bk_color)
     
-    def set_bk_color(self, color: TUnion[int, 'Color.IColor']) -> 'Color.BGR':
+    def set_bk_color(self, color: int | Color.IConvertibleColor) -> 'Color.BGR':
         """
         Set the background color.
         """
         
-        crColor = SetBkColor(self, int(color))
+        crColor = SetBkColor(self, _COLOR_TO_BGR(color))
         if crColor == CLR_INVALID:
             raise WinException()
         return Color.BGR(crColor)
     
-    def set_bk_color_ex(self, color: TUnion[int, 'Color.IColor']) -> TransactSelect:
+    def set_bk_color_ex(self, color: int | Color.IConvertibleColor) -> TransactSelect:
         """
         Set the background color (context manager).
         """
@@ -866,6 +875,18 @@ class DC(Handle):
         
         if not LineTo(self, x, y):
             raise WinException()
+        
+    def line_2(self, x1: int, y1: int, x2: int, y2: int):
+        """
+        Line from (x1, y1) to (x2, y2).
+        """
+        pt = POINT()
+        if not MoveToEx(self, x1, y1, byref(pt)):
+            raise WinException()
+        if not LineTo(self, x2, y2):
+            raise WinException()
+        if not MoveToEx(self, pt.x, pt.y, NULL):
+            raise WinException()
     
     @property
     def rop2(self) -> int:
@@ -969,13 +990,13 @@ class DC(Handle):
         return Palette.foreign_owner(hPalettePrev)
     
     def draw_3d_rect(self, x: int, y: int, width: int, height: int,
-                     top_left: TUnion[int, 'Color.IColor'],
-                     bottom_right: TUnion[int, 'Color.IColor']):
+                     top_left: int | Color.IConvertibleColor,
+                     bottom_right: int | Color.IConvertibleColor):
         """
         Draw 3D rect on device context. Direct CDC::Draw3dRect reimplementation.
         """
         
-        top_left, bottom_right = int(top_left), int(bottom_right)
+        top_left, bottom_right = _COLOR_TO_BGR(top_left), _COLOR_TO_BGR(bottom_right)
         
         with Brush.create(top_left) as top_left_brush, Brush.create(bottom_right) as bottom_right_brush:
             self.fill(Rect.create(x, y, width - 1, 1), top_left_brush)
@@ -1146,7 +1167,7 @@ class DC(Handle):
         if not GdiDrawStream(self, size, lp):
             raise WinException()
     
-    def ninegrid_stretch(self, bitmap: int | HANDLE, rect: RECT, margins: MARGINS, clip: RECT | None = None, source: RECT | None = None, options: int = 0, transparent_color: Color.IColor | int = 0):
+    def ninegrid_stretch(self, bitmap: int | HANDLE, rect: RECT, margins: MARGINS, clip: RECT | None = None, source: RECT | None = None, options: int = 0, transparent_color: int | Color.IConvertibleColor = 0):
         """
         Perform the Nine-Grid stretch of the bitmap.
         """
@@ -1330,11 +1351,11 @@ class DC(Handle):
         if not ArcTo(self, rect.left, rect.top, rect.right, rect.bottom, x1, y1, x2, y2):
             raise WinException()
         
-    def flood_fill(self, x: int, y: int, color: Color.IColor | int, type: int = FLOODFILLBORDER):
+    def flood_fill(self, x: int, y: int, color: int | Color.IConvertibleColor, type: int = FLOODFILLBORDER):
         """
         Execute the flood fill operation.
         """
-        if not ExtFloodFill(self, x, y, int(color), type):
+        if not ExtFloodFill(self, x, y, _COLOR_TO_BGR(color), type):
             raise WinException()
         
     def pie(self, rect: Rect, x1: int, y1: int, x2: int, y2: int):
@@ -1500,6 +1521,29 @@ class DC(Handle):
         Set the mapping mode (context manager).
         """
         return self.TransactSelect(self, map_mode, self.set_map_mode)
+    
+    def fill_ex(self, rect: Rect, color: int | Color.IConvertibleColor):
+        """
+        Fill rectangle (optimized version: with ExtTextOutW).
+        """
+        with self.set_bk_color_ex(_COLOR_TO_BGR(color)):
+            self.text_out(0, 0, '', ETO_OPAQUE, rect)
+    
+    def frame_ex(self, rect: Rect, frame_width: int, color: int | Color.IConvertibleColor):
+        """
+        Frame rectangle with solid color (optimized version: with ExtTextOutW).
+        """
+        non_frame = rect.copy()
+        non_frame.left += frame_width
+        non_frame.top += frame_width
+        non_frame.right -= frame_width
+        non_frame.bottom -= frame_width
+        with self.create_compatible() as mem_dc:
+            with self.create_compatible_bitmap(non_frame.width, non_frame.height):
+                mem_dc.bit_blt(0, 0, rect.left, rect.top, rect.width, rect.height, self, SRCCOPY)
+                with self.set_bk_color_ex(_COLOR_TO_BGR(color)):
+                    self.text_out(0, 0, '', ETO_OPAQUE, rect)
+                self.bit_blt(rect.top, rect.left, 0, 0, rect.width, rect.height, mem_dc, SRCCOPY)
 
 class Monitor(HMONITOR):
     @classmethod
@@ -1622,13 +1666,13 @@ class Pen(GDIObjectHandle):
     object: LOGPEN
     
     @classmethod
-    def create(cls, style: int, width: int, color: int | Color.IColor) -> 'Pen':
+    def create(cls, style: int, width: int, color: int | Color.IConvertibleColor) -> 'Pen':
         """
         Create the pen.
         """
         
         pen = cls()
-        pen.value = CreatePen(style, width, int(color))
+        pen.value = CreatePen(style, width, _COLOR_TO_BGR(color))
         if not pen.value:
             raise WinException()
         return pen
@@ -1640,16 +1684,16 @@ class Brush(GDIObjectHandle):
     object: LOGBRUSH
     
     @classmethod
-    def create(cls, color: int | Color.IColor, hatch: int | None = None) -> 'Brush':
+    def create(cls, color: int | Color.IConvertibleColor, hatch: int | None = None) -> 'Brush':
         """
         Create the brush.
         """
         
         brush = Brush()
         if hatch is None:
-            brush.value = CreateSolidBrush(int(color))
+            brush.value = CreateSolidBrush(_COLOR_TO_BGR(color))
         else:
-            brush.value = CreateHatchBrush(hatch, int(color))
+            brush.value = CreateHatchBrush(hatch, _COLOR_TO_BGR(color))
         if not brush.value:
             raise WinException()
         return brush
@@ -2062,9 +2106,6 @@ class Logfont(LOGFONTW):
     def family(self, family: int):
         self.pitch_and_family = (self.pitch << 4) | family
 
-def script_relative(path: str) -> str:
-    return os.path.abspath(os.path.normpath(os.path.join(os.path.dirname(get_caller_frame().f_globals['__file__']), path)))
-
 class Region(GDIObjectHandle):
     """
     Class, representing GDI Region object.
@@ -2323,7 +2364,7 @@ class Icon(Handle):
         return iiex
     
     @classmethod
-    def from_bitmap(self, bitmap: int | HANDLE, mask: int | Color.IColor | None = None) -> 'Icon':
+    def from_bitmap(self, bitmap: int | HANDLE, mask: int | Color.IConvertibleColor | None = None) -> 'Icon':
         if not isinstance(bitmap, Bitmap):
             bitmap = Bitmap.foreign_owner(bitmap)
         

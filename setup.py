@@ -10,8 +10,8 @@ if os.name != 'nt':
 if sys.version_info < (3, 10):
     raise RuntimeError('This package requires Python 3.10 or higher')
 
-if sys.version_info >= (3, 15):
-    raise RuntimeError('This package requires Python 3.14 or lower to 3.10, >=3.15 is not compatible with it')
+if sys.version_info > (3, 15):
+    raise RuntimeError('This package requires Python 3.15 or lower to 3.10, >3.15 is not compatible with it')
 
 from setuptools import setup, find_packages
 

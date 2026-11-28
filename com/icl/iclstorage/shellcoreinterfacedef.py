@@ -1,9 +1,9 @@
 #
-# F:\Python\Lib\site-packages\win\com\icl\iclstorage\shellcoreinterfacedef.py
+# shellcoreinterfacedef.py
 #
 # File created by WICL generator version 1.00
-# Creation timestamp: Thu Jul 16 11:11:19 2026
-# Generated from ICL: F:\Python\Lib\site-packages\win\com\icl\iclstorage\shellcoreinterfacedef.icl
+# Creation timestamp: Thu Nov 12 19:54:50 2026
+# Generated from ICL: shellcoreinterfacedef.icl
 #
 
 from .ctlinterfacedef import *
@@ -3242,3 +3242,405 @@ class IFileIsInUse(IUnknown):
 
     virtual_table.build()
 
+FDEOR_DEFAULT = 0
+FDEOR_ACCEPT = 1
+FDEOR_REFUSE = 2
+FDE_OVERWRITE_RESPONSE = INT
+
+FDESVR_DEFAULT = 0
+FDESVR_ACCEPT = 1
+FDESVR_REFUSE = 2
+FDE_SHAREVIOLATION_RESPONSE = INT
+
+FDAP_BOTTOM = 0
+FDAP_TOP = 1
+FDAP = INT
+
+FOS_OVERWRITEPROMPT = 0x00000002
+FOS_STRICTFILETYPES = 0x00000004
+FOS_NOCHANGEDIR = 0x00000008
+FOS_PICKFOLDERS = 0x00000020
+FOS_FORCEFILESYSTEM = 0x00000040
+FOS_ALLNONSTORAGEITEMS = 0x00000080
+FOS_NOVALIDATE = 0x00000100
+FOS_ALLOWMULTISELECT = 0x00000200
+FOS_PATHMUSTEXIST = 0x00000800
+FOS_FILEMUSTEXIST = 0x00001000
+FOS_CREATEPROMPT = 0x00002000
+FOS_SHAREAWARE = 0x00004000
+FOS_NOREADONLYRETURN = 0x00008000
+FOS_NOTESTFILECREATE = 0x00010000
+FOS_HIDEMRUPLACES = 0x00020000
+FOS_HIDEPINNEDPLACES = 0x00040000
+FOS_NODEREFERENCELINKS = 0x00100000
+FOS_OKBUTTONNEEDSINTERACTION = 0x00200000
+FOS_DONTADDTORECENT = 0x02000000
+FOS_FORCESHOWHIDDEN = 0x10000000
+FOS_DEFAULTNOMINIMODE = 0x20000000
+FOS_FORCEPREVIEWPANEON = 0x40000000
+FOS_SUPPORTSTREAMABLEITEMS = 0x80000000
+FILEOPENDIALOGOPTIONS = INT
+
+class IShellItemFilter:
+    virtual_table = COMVirtualTable('IShellItemFilter')
+    _iid_ = IID("{2659B475-EEB8-48b7-8F07-B378810F48CF}")
+
+    @virtual_table.com_function(PTR(IShellItem))
+    def IncludeItem(self, psi: IPointer[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(PTR(IShellItem), PTR(SHCONTF))
+    def GetEnumFlagsForItem(self, psi: IPointer[IShellItem], pgrfFlags: IPointer[SHCONTF]) -> int: ...
+
+    _fields_ = virtual_table.build()
+class IFileDialog(IModalWindow):
+    virtual_table = COMVirtualTable.from_ancestor(IModalWindow)
+    _iid_ = IID("{42f85136-db7e-439c-85f1-e4075d135fc8}")
+
+    @virtual_table.com_function(UINT, PTR(COMDLG_FILTERSPEC))
+    def SetFileTypes(self, cFileTypes: int, rgFilterSpec: IPointer[COMDLG_FILTERSPEC]) -> int: ...
+
+    @virtual_table.com_function(UINT)
+    def SetFileTypeIndex(self, iFileType: int) -> int: ...
+
+    @virtual_table.com_function(PTR(UINT))
+    def GetFileTypeIndex(self, piFileType: IPointer[UINT]) -> int: ...
+
+    @virtual_table.com_function(PVOID, PTR(DWORD))
+    def Advise(self, pfde: IPointer['IFileDialogEvents'], pdwCookie: IPointer[DWORD]) -> int: ...
+
+    @virtual_table.com_function(DWORD)
+    def Unadvise(self, dwCookie: int) -> int: ...
+
+    @virtual_table.com_function(FILEOPENDIALOGOPTIONS)
+    def SetOptions(self, fos: int) -> int: ...
+
+    @virtual_table.com_function(PTR(FILEOPENDIALOGOPTIONS))
+    def GetOptions(self, pfos: IPointer[FILEOPENDIALOGOPTIONS]) -> int: ...
+
+    @virtual_table.com_function(PTR(IShellItem))
+    def SetDefaultFolder(self, psi: IPointer[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(DOUBLE_PTR(IShellItem))
+    def GetFolder(self, ppsi: IDoublePtr[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(DOUBLE_PTR(IShellItem))
+    def GetCurrentSelection(self, ppsi: IDoublePtr[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(LPCWSTR)
+    def SetFileName(self, pszName: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(PTR(LPWSTR))
+    def GetFileName(self, pszName: IPointer[LPWSTR]) -> int: ...
+
+    @virtual_table.com_function(LPCWSTR)
+    def SetTitle(self, pszTitle: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(LPCWSTR)
+    def SetOkButtonLabel(self, pszText: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(LPCWSTR)
+    def SetFileNameLabel(self, pszLabel: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DOUBLE_PTR(IShellItem))
+    def GetResult(self, ppsi: IDoublePtr[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(PTR(IShellItem), FDAP)
+    def AddPlace(self, psi: IPointer[IShellItem], fdap: int) -> int: ...
+
+    @virtual_table.com_function(LPCWSTR)
+    def SetDefaultExtension(self, pszDefaultExtension: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(HRESULT)
+    def Close(self, hr: int) -> int: ...
+
+    @virtual_table.com_function(LPGUID, intermediate_method = True)
+    def SetClientGuid(self, guid: GUID, **kwargs) -> int:
+        return self.virt_delegate(guid)
+
+    @virtual_table.com_function()
+    def ClearClientData(self) -> int: ...
+
+    @virtual_table.com_function(PTR(IShellItemFilter))
+    def SetFilter(self, pFilter: IPointer[IShellItemFilter]) -> int: ...
+
+    virtual_table.build()
+
+class IFileDialogEvents(IUnknown):
+    virtual_table = COMVirtualTable.from_ancestor(IUnknown)
+    _iid_ = IID("{973510db-7d7f-452b-8975-74a85828d354}")
+
+    @virtual_table.com_function(PTR(IFileDialog))
+    def OnFileOk(self, pfd: IPointer[IFileDialog]) -> int: ...
+
+    @virtual_table.com_function(PTR(IFileDialog), PTR(IShellItem))
+    def OnFolderChanging(self, pfd: IPointer[IFileDialog], psiFolder: IPointer[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(PTR(IFileDialog))
+    def OnFolderChange(self, pfd: IPointer[IFileDialog]) -> int: ...
+
+    @virtual_table.com_function(PTR(IFileDialog))
+    def OnSelectionChange(self, pfd: IPointer[IFileDialog]) -> int: ...
+
+    @virtual_table.com_function(PTR(IFileDialog), PTR(IShellItem), PTR(FDE_SHAREVIOLATION_RESPONSE))
+    def OnShareViolation(self, pfd: IPointer[IFileDialog], psi: IPointer[IShellItem], pResponse: IPointer[FDE_SHAREVIOLATION_RESPONSE]) -> int: ...
+
+    @virtual_table.com_function(PTR(IFileDialog))
+    def OnTypeChange(self, pfd: IPointer[IFileDialog]) -> int: ...
+
+    @virtual_table.com_function(PTR(IFileDialog), PTR(IShellItem), PTR(FDE_OVERWRITE_RESPONSE))
+    def OnOverwrite(self, pfd: IPointer[IFileDialog], psi: IPointer[IShellItem], pResponse: IPointer[FDE_OVERWRITE_RESPONSE]) -> int: ...
+
+    virtual_table.build()
+
+class IFileSaveDialog(IFileDialog):
+    virtual_table = COMVirtualTable.from_ancestor(IFileDialog)
+    _iid_ = IID("{84bccd23-5fde-4cdb-aea4-af64b83d78ab}")
+
+    @virtual_table.com_function(PTR(IShellItem))
+    def SetSaveAsItem(self, psi: IPointer[IShellItem]) -> int: ...
+
+    @virtual_table.com_function(PTR(IPropertyStore))
+    def SetProperties(self, pStore: IPointer[IPropertyStore]) -> int: ...
+
+    @virtual_table.com_function(PTR(IPropertyDescriptionList), BOOL)
+    def SetCollectedProperties(self, pList: IPointer[IPropertyDescriptionList], fAppendDefault: bool) -> int: ...
+
+    @virtual_table.com_function(DOUBLE_PTR(IPropertyStore))
+    def GetProperties(self, ppStore: IDoublePtr[IPropertyStore]) -> int: ...
+
+    @virtual_table.com_function(PTR(IShellItem), PTR(IPropertyStore), HWND, PTR(IFileOperationProgressSink))
+    def ApplyProperties(self, psi: IPointer[IShellItem], pStore: IPointer[IPropertyStore], hwnd: int, pSink: IPointer[IFileOperationProgressSink]) -> int: ...
+
+    virtual_table.build()
+
+class IFileOpenDialog(IFileDialog):
+    virtual_table = COMVirtualTable.from_ancestor(IFileDialog)
+    _iid_ = IID("{d57c7288-d4ad-4768-be02-9d969532d960}")
+
+    @virtual_table.com_function(DOUBLE_PTR(IShellItemArray))
+    def GetResults(self, ppenum: IDoublePtr[IShellItemArray]) -> int: ...
+
+    @virtual_table.com_function(DOUBLE_PTR(IShellItemArray))
+    def GetSelectedItems(self, ppsai: IDoublePtr[IShellItemArray]) -> int: ...
+
+    virtual_table.build()
+
+CDCS_INACTIVE = 0x00000000
+CDCS_ENABLED = 0x00000001
+CDCS_VISIBLE = 0x00000002
+CDCS_ENABLEDVISIBLE = 0x00000003
+CDCONTROLSTATEF = INT
+
+class IFileDialogCustomize(IUnknown):
+    virtual_table = COMVirtualTable.from_ancestor(IUnknown)
+    _iid_ = IID("{e6fdd21a-163f-4975-9c8c-a69f1ba37034}")
+
+    @virtual_table.com_function(DWORD)
+    def EnableOpenDropDown(self, dwIDCtl: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def AddMenu(self, dwIDCtl: int, pszLabel: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def AddPushButton(self, dwIDCtl: int, pszLabel: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD)
+    def AddComboBox(self, dwIDCtl: int) -> int: ...
+
+    @virtual_table.com_function(DWORD)
+    def AddRadioButtonList(self, dwIDCtl: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR, BOOL)
+    def AddCheckButton(self, dwIDCtl: int, pszLabel: LPCWSTR, bChecked: bool) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def AddEditBox(self, dwIDCtl: int, pszText: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD)
+    def AddSeparator(self, dwIDCtl: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def AddText(self, dwIDCtl: int, pszText: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def SetControlLabel(self, dwIDCtl: int, pszLabel: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD, PTR(CDCONTROLSTATEF))
+    def GetControlState(self, dwIDCtl: int, pdwState: IPointer[CDCONTROLSTATEF]) -> int: ...
+
+    @virtual_table.com_function(DWORD, CDCONTROLSTATEF)
+    def SetControlState(self, dwIDCtl: int, dwState: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, PTR(LPWSTR))
+    def GetEditBoxText(self, dwIDCtl: int, ppszText: IPointer[LPWSTR]) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def SetEditBoxText(self, dwIDCtl: int, pszText: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD, PTR(BOOL))
+    def GetCheckButtonState(self, dwIDCtl: int, pbChecked: IPointer[BOOL]) -> int: ...
+
+    @virtual_table.com_function(DWORD, BOOL)
+    def SetCheckButtonState(self, dwIDCtl: int, bChecked: bool) -> int: ...
+
+    @virtual_table.com_function(DWORD, DWORD, LPCWSTR)
+    def AddControlItem(self, dwIDCtl: int, dwIDItem: int, pszLabel: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function(DWORD, DWORD)
+    def RemoveControlItem(self, dwIDCtl: int, dwIDItem: int) -> int: ...
+
+    @virtual_table.com_function(DWORD)
+    def RemoveAllControlItems(self, dwIDCtl: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, DWORD, PTR(CDCONTROLSTATEF))
+    def GetControlItemState(self, dwIDCtl: int, dwIDItem: int, pdwState: IPointer[CDCONTROLSTATEF]) -> int: ...
+
+    @virtual_table.com_function(DWORD, DWORD, CDCONTROLSTATEF)
+    def SetControlItemState(self, dwIDCtl: int, dwIDItem: int, dwState: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, PTR(DWORD))
+    def GetSelectedControlItem(self, dwIDCtl: int, pdwIDItem: IPointer[DWORD]) -> int: ...
+
+    @virtual_table.com_function(DWORD, DWORD)
+    def SetSelectedControlItem(self, dwIDCtl: int, dwIDItem: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, LPCWSTR)
+    def StartVisualGroup(self, dwIDCtl: int, pszLabel: LPCWSTR) -> int: ...
+
+    @virtual_table.com_function()
+    def EndVisualGroup(self) -> int: ...
+
+    @virtual_table.com_function(DWORD)
+    def MakeProminent(self, dwIDCtl: int) -> int: ...
+
+    @virtual_table.com_function(DWORD, DWORD, LPCWSTR)
+    def SetControlItemText(self, dwIDCtl: int, dwIDItem: int, pszLabel: LPCWSTR) -> int: ...
+
+    virtual_table.build()
+
+CLSID_DesktopWallpaper = CLSID("{C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD}")
+#class DesktopWallpaper(COMClass, IDesktopWallpaper):
+#    _clsid_ = CLSID_DesktopWallpaper
+CLSID_ShellDesktop = CLSID("{00021400-0000-0000-C000-000000000046}")
+class ShellDesktop(COMClass, IShellFolder2):
+    _clsid_ = CLSID_ShellDesktop
+CLSID_ShellFSFolder = CLSID("{F3364BA0-65B9-11CE-A9BA-00AA004AE837}")
+class ShellFSFolder(COMClass, IShellFolder2):
+    _clsid_ = CLSID_ShellFSFolder
+CLSID_NetworkPlaces = CLSID("{208D2C60-3AEA-1069-A2D7-08002B30309D}")
+class NetworkPlaces(COMClass, IShellFolder2):
+    _clsid_ = CLSID_NetworkPlaces
+CLSID_ShellLink = CLSID("{00021401-0000-0000-C000-000000000046}")
+class ShellLink(COMClass, IShellLinkW):
+    _clsid_ = CLSID_ShellLink
+CLSID_DriveSizeCategorizer = CLSID("{94357B53-CA29-4b78-83AE-E8FE7409134F}")
+class DriveSizeCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_DriveSizeCategorizer
+CLSID_DriveTypeCategorizer = CLSID("{B0A8F3CF-4333-4bab-8873-1CCB1CADA48B}")
+class DriveTypeCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_DriveTypeCategorizer
+CLSID_FreeSpaceCategorizer = CLSID("{B5607793-24AC-44c7-82E2-831726AA6CB7}")
+class FreeSpaceCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_FreeSpaceCategorizer
+CLSID_SizeCategorizer = CLSID("{55d7b852-f6d1-42f2-aa75-8728a1b2d264}")
+class SizeCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_SizeCategorizer
+CLSID_PropertiesUI = CLSID("{d912f8cf-0396-4915-884e-fb425d32943b}")
+class PropertiesUI(COMClass, IPropertyUI):
+    _clsid_ = CLSID_PropertiesUI
+CLSID_UserNotification = CLSID("{0010890e-8789-413c-adbc-48f5b511b3af}")
+class UserNotification(COMClass, IUserNotification):
+    _clsid_ = CLSID_UserNotification
+CLSID_TaskbarList = CLSID("{56FDF344-FD6D-11d0-958A-006097C9A090}")
+class TaskbarList(COMClass, ITaskbarList4):
+    _clsid_ = CLSID_TaskbarList
+CLSID_ShellItem = CLSID("{9ac9fbe1-e0a2-4ad6-b4ee-e212013ea917}")
+class ShellItem(COMClass, IShellItem2):
+    _clsid_ = CLSID_ShellItem
+CLSID_NamespaceWalker = CLSID("{72eb61e0-8672-4303-9175-f2e4c68b2e7c}")
+class NamespaceWalker(COMClass, INamespaceWalk):
+    _clsid_ = CLSID_NamespaceWalker
+CLSID_FileOperation = CLSID("{3ad05575-8857-4850-9277-11b85bdb8e09}")
+class FileOperation(COMClass, IFileOperation):
+    _clsid_ = CLSID_FileOperation
+CLSID_FileOpenDialog = CLSID("{DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7}")
+class FileOpenDialog(COMClass, IFileOpenDialog):
+    _clsid_ = CLSID_FileOpenDialog
+CLSID_FileSaveDialog = CLSID("{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}")
+class FileSaveDialog(COMClass, IFileSaveDialog):
+    _clsid_ = CLSID_FileSaveDialog
+CLSID_KnownFolderManager = CLSID("{4df0c730-df9d-4ae3-9153-aa6b82e9795a}")
+#class KnownFolderManager(COMClass, IKnownFolderManager):
+#    _clsid_ = CLSID_KnownFolderManager
+CLSID_SharingConfigurationManager = CLSID("{49F371E1-8C5C-4d9c-9A3B-54A6827F513C}")
+#class SharingConfigurationManager(COMClass, ISharingConfigurationManager):
+#    _clsid_ = CLSID_SharingConfigurationManager
+CLSID_NetworkConnections = CLSID("{7007ACC7-3202-11D1-AAD2-00805FC1270E}")
+class NetworkConnections(COMClass, IShellFolder2):
+    _clsid_ = CLSID_NetworkConnections
+CLSID_ScheduledTasks = CLSID("{D6277990-4C6A-11CF-8D87-00AA0060F5BF}")
+class ScheduledTasks(COMClass, IShellFolder2):
+    _clsid_ = CLSID_ScheduledTasks
+CLSID_ApplicationAssociationRegistration = CLSID("{591209c7-767b-42b2-9fba-44ee4615f2c7}")
+#class ApplicationAssociationRegistration(COMClass, IApplicationAssociationRegistration):
+#    _clsid_ = CLSID_ApplicationAssociationRegistration
+CLSID_SearchFolderItemFactory = CLSID("{14010e02-bbbd-41f0-88e3-eda371216584}")
+class SearchFolderItemFactory(COMClass, ISearchFolderItemFactory):
+    _clsid_ = CLSID_SearchFolderItemFactory
+CLSID_OpenControlPanel = CLSID("{06622D85-6856-4460-8DE1-A81921B41C4B}")
+#class OpenControlPanel(COMClass, IOpenControlPanel):
+#    _clsid_ = CLSID_OpenControlPanel
+CLSID_MailRecipient = CLSID("{9E56BE60-C50F-11CF-9A2C-00A0C90A90CE}")
+class MailRecipient(COMClass, IDropTarget):
+    _clsid_ = CLSID_MailRecipient
+CLSID_NetworkExplorerFolder = CLSID("{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}")
+class NetworkExplorerFolder(COMClass, IShellFolder2):
+    _clsid_ = CLSID_NetworkExplorerFolder
+CLSID_DestinationList = CLSID("{77f10cf0-3db5-4966-b520-b7c54fd35ed6}")
+#class DestinationList(COMClass, ICustomDestinationList):
+#    _clsid_ = CLSID_DestinationList
+CLSID_ApplicationDestinations = CLSID("{86c14003-4d6b-4ef3-a7b4-0506663b2e68}")
+#class ApplicationDestinations(COMClass, IApplicationDestinations):
+#    _clsid_ = CLSID_ApplicationDestinations
+CLSID_ApplicationDocumentLists = CLSID("{86bec222-30f2-47e0-9f25-60d11cd75c28}")
+#class ApplicationDocumentLists(COMClass, IApplicationDocumentLists):
+#    _clsid_ = CLSID_ApplicationDocumentLists
+CLSID_HomeGroup = CLSID("{DE77BA04-3C92-4d11-A1A5-42352A53E0E3}")
+#class HomeGroup(COMClass, IHomeGroup):
+#    _clsid_ = CLSID_HomeGroup
+CLSID_ShellLibrary = CLSID("{d9b3211d-e57f-4426-aaef-30a806add397}")
+#class ShellLibrary(COMClass, IShellLibrary):
+#    _clsid_ = CLSID_ShellLibrary
+CLSID_AppStartupLink = CLSID("{273eb5e7-88b0-4843-bfef-e2c81d43aae5}")
+class AppStartupLink(COMClass, IShellLinkW):
+    _clsid_ = CLSID_AppStartupLink
+CLSID_EnumerableObjectCollection = CLSID("{2d3468c1-36a7-43b6-ac24-d3f02fd9607a}")
+class EnumerableObjectCollection(COMClass, IEnumObjects):
+    _clsid_ = CLSID_EnumerableObjectCollection
+CLSID_FrameworkInputPane = CLSID("{D5120AA3-46BA-44C5-822D-CA8092C1FC72}")
+#class FrameworkInputPane(COMClass, IFrameworkInputPane):
+#    _clsid_ = CLSID_FrameworkInputPane
+CLSID_DefFolderMenu = CLSID("{c63382be-7933-48d0-9ac8-85fb46be2fdd}")
+#class DefFolderMenu(COMClass, IDefaultFolderMenuInitialize):
+#    _clsid_ = CLSID_DefFolderMenu
+CLSID_AppVisibility = CLSID("{7E5FE3D9-985F-4908-91F9-EE19F9FD1514}")
+#class AppVisibility(COMClass, IAppVisibility):
+#    _clsid_ = CLSID_AppVisibility
+CLSID_AppShellVerbHandler = CLSID("{4ED3A719-CEA8-4BD9-910D-E252F997AFC2}")
+class AppShellVerbHandler(COMClass, IExecuteCommand):
+    _clsid_ = CLSID_AppShellVerbHandler
+CLSID_ExecuteUnknown = CLSID("{e44e9428-bdbc-4987-a099-40dc8fd255e7}")
+class ExecuteUnknown(COMClass, IExecuteCommand):
+    _clsid_ = CLSID_ExecuteUnknown
+CLSID_PackageDebugSettings = CLSID("{B1AEC16F-2383-4852-B0E9-8F0B1DC66B4D}")
+#class PackageDebugSettings(COMClass, IPackageDebugSettings2):
+#    _clsid_ = CLSID_PackageDebugSettings
+CLSID_SuspensionDependencyManager = CLSID("{6B273FC5-61FD-4918-95A2-C3B5E9D7F581}")
+#class SuspensionDependencyManager(COMClass, ISuspensionDependencyManager):
+#    _clsid_ = CLSID_SuspensionDependencyManager
+CLSID_ApplicationActivationManager = CLSID("{45BA127D-10A8-46EA-8AB7-56EA9078943C}")
+#class ApplicationActivationManager(COMClass, IApplicationActivationManager):
+#    _clsid_ = CLSID_ApplicationActivationManager
+CLSID_ApplicationDesignModeSettings = CLSID("{958a6fb5-dcb2-4faf-aafd-7fb054ad1a3b}")
+#class ApplicationDesignModeSettings(COMClass, IApplicationDesignModeSettings2):
+#    _clsid_ = CLSID_ApplicationDesignModeSettings

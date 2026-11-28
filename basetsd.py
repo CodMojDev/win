@@ -176,6 +176,46 @@ class LPSTR(c_char_p):
 LPCOLESTR = LPOLESTR = OLESTR = LPCWSTR = LPWSTR
 LPCSTR = LPSTR
 
+#
+#  File System time stamps are represented with the following structure:
+#
+
+class FILETIME(CStructure):
+    _fields_ = [
+        ("dwLowDateTime", DWORD),
+        ("dwHighDateTime", DWORD)
+    ]
+    
+    dwLowDateTime:  int
+    dwHighDateTime: int
+    
+_FILETIME = FILETIME
+cpreproc.define("_FILETIME_")
+
+class WIN32_FIND_DATAA(CStructure):
+    _fields_ = [("dwFileAttributes", DWORD),
+                ("ftCreationTime", FILETIME),
+                ("ftLastAccessTime", FILETIME),
+                ("ftLastWriteTime", FILETIME),
+                ("nFileSizeHigh", DWORD),
+                ("nFileSizeLow", DWORD),
+                ("dwReserved0", DWORD),
+                ("dwReserved1", DWORD),
+                ("cFileName", CHAR * MAX_PATH),
+                ("cAlternateFileName", CHAR * 14)]
+
+class WIN32_FIND_DATAW(CStructure):
+    _fields_ = [("dwFileAttributes", DWORD),
+                ("ftCreationTime", FILETIME),
+                ("ftLastAccessTime", FILETIME),
+                ("ftLastWriteTime", FILETIME),
+                ("nFileSizeHigh", DWORD),
+                ("nFileSizeLow", DWORD),
+                ("dwReserved0", DWORD),
+                ("dwReserved1", DWORD),
+                ("cFileName", WCHAR * MAX_PATH),
+                ("cAlternateFileName", WCHAR * 14)]
+
 from typing import overload, Any, Type
         
 import ctypes.wintypes
@@ -211,6 +251,10 @@ PUSHORT = LPUSHORT = PTR(USHORT)
 PWCHAR = PTR(WCHAR)
 LPWORD = PWORD = PTR(WORD)
 PDOUBLE = LPDOUBLE = PTR(DOUBLE)
+LPWIN32_FIND_DATAA = PTR(WIN32_FIND_DATAA)
+LPWIN32_FIND_DATAW = PTR(WIN32_FIND_DATAW)
+PFILETIME = POINTER(FILETIME)
+LPFILETIME = PFILETIME
 
 import sys
 

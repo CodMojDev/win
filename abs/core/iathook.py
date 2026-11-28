@@ -27,8 +27,6 @@ class IATHook:
                 import_name = PtrArithmetic.add(import_name, 1)
                 import_addr = PtrArithmetic.add(import_addr, 1)
                 continue
-            import_name = PtrArithmetic.add(import_name, 1)
-            import_addr = PtrArithmetic.add(import_addr, 1)
             return import_addr
         return None
         
@@ -72,8 +70,8 @@ class IATHook:
             if LPSTR(cls.rva2va(base, imports.contents.DllNameRVA)).value.lower() != dll.lower():
                 imports = PtrArithmetic.add(imports, 1)
                 continue
-            import_name = i_cast(cls.rva2va(base, imports.contents.ImportNameTableRVA, PIMAGE_THUNK_DATA))
-            import_addr = i_cast(cls.rva2va(base, imports.contents.ImportAddressTableRVA, PIMAGE_THUNK_DATA))
+            import_name = i_cast(cls.rva2va(base, imports.contents.ImportNameTableRVA), PIMAGE_THUNK_DATA)
+            import_addr = i_cast(cls.rva2va(base, imports.contents.ImportAddressTableRVA), PIMAGE_THUNK_DATA)
             return cls.address_by_name(base, import_name, import_addr, func_name)
         return None
     

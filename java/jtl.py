@@ -14,7 +14,7 @@ def JtlAddClassLoader(classLoader: JObject):
     env = JtlGetEnv()
     JObject._classLoaders.append(env.NewGlobalRef(classLoader._object))
 
-def JtlInitJVM(jvmPath: str = None):
+def JtlInitJVM(jvmPath: str = None, options: list[str] = []):
     if jvmPath is None:
         jvmPath = os.environ.get('JAVA_HOME')
         
@@ -51,8 +51,15 @@ def JtlInitJVM(jvmPath: str = None):
     
     args = JavaVMInitArgs()
     args.version = JNI_VERSION_1_2
-    options = TlMakeArray(JavaVMOption)
-    args.options = options
+    
+    optsArray: IArray[JavaVMOption] = (JavaVMOption*len(options))()
+    optsExtraHoldRef = []
+    for i, option in enumerate(options):
+        opt = JavaVMOption()
+        opt.optionString = option.encode('utf-8')
+        optsArray[i] = opt
+        optsExtraHoldRef.append(opt)
+    args.options = optsArray
     args.nOptions = len(options)
     
     javaVM = JavaVM.NULL()
@@ -71,6 +78,8 @@ def JtlInitJVM(jvmPath: str = None):
     
     JObject._javaVM = javaVM.contents
     JObject._env = env.contents
+    setattr(JObject._javaVM, '_optsArrayHoldRef', optsArray)
+    setattr(JObject._javaVM, '_optsExtraHoldRef', optsExtraHoldRef)
     
     jEnv = env.contents
     java_lang_Class = jEnv.FindClass(b'java/lang/Class')

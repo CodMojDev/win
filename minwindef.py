@@ -54,23 +54,5 @@ if cpreproc.pragma_once("_MINWINDEF_"):
     HSPRITE = HANDLE
     HLSURF = HANDLE
     HFILE = INT
-    
-    #
-    #  File System time stamps are represented with the following structure:
-    #
-
-    class FILETIME(CStructure):
-        _fields_ = [
-            ("dwLowDateTime", DWORD),
-            ("dwHighDateTime", DWORD)
-        ]
-        
-        dwLowDateTime:  int
-        dwHighDateTime: int
-        
-    _FILETIME = FILETIME
-    PFILETIME = POINTER(FILETIME)
-    LPFILETIME = PFILETIME
-    cpreproc.define("_FILETIME_")
 
     LSTATUS = LONG

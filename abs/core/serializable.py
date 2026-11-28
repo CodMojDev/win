@@ -53,7 +53,7 @@ class ISerializable:
             return bytes(self.serializable.serialize())
             
         @classmethod
-        def unmarshal(cls, stream: Stream):
+        def unmarshal(cls, stream: WRPCStream):
             stream.protocol = None
             return cls.serializable_T.deserialize(stream)
         
@@ -64,7 +64,7 @@ class ISerializable:
         return b''
     
     @staticmethod
-    def deserialize(stream: Stream):
+    def deserialize(stream: WRPCStream):
         """
         Deserialize the object into stream.
         """

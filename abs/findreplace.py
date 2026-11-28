@@ -15,6 +15,8 @@ class FindReplaceDialog(Window):
     lpstrFindWhat: IWideCharArray
     lpstrReplaceWith: IWideCharArray
     on_action: MultiEvent
+    _DARK_MODE_CALLBACK: ClassVar[Callable[[int, int, int, int], int] | None] = None
+    _dark_mode_support: bool
     
     def __init__(self, owner: int | HANDLE, find_what: str | None = None,
                  replace_with: str | None = None, 
@@ -66,6 +68,10 @@ class FindReplaceDialog(Window):
         if isinstance(owner, Window) and Abs.managed(owner):
             owner.on_unknown_message += self.parent_on_unknown_message
         
+        # support for dark mode
+        from .darkmode import DarkModeWindow
+        self._dark_mode_support = owner is not None and isinstance(owner, DarkModeWindow) and Abs.managed(owner)
+        
     def find(self):
         """
         Open the "Find text" dialog.
@@ -81,6 +87,10 @@ class FindReplaceDialog(Window):
         if not self.value: raise CommonDialogError()
         
     def hook_proc(self, hWnd: int, uMsg: int, wParam: int, lParam: int) -> int:
+        if self._DARK_MODE_CALLBACK is not None and self._dark_mode_support:
+            result = self._DARK_MODE_CALLBACK(hWnd, uMsg, wParam, lParam)
+            if result is not None:
+                return result
         if self.on_message.empty(): return FALSE
         return self.on_message.execute(hWnd, uMsg, wParam, lParam)
     

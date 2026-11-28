@@ -36,9 +36,9 @@ class IUnknown(COMInterface):
     def QueryInterface(self, iid_or_interface,
                        ppvObject: IPointer[PVOID], **kwargs) -> int:
         if isinstance(iid_or_interface, IID):
-            return self.virt_delegate(iid_or_interface.ref(), ppvObject)
+            return self.virt_delegate(iid_or_interface.ref(), ppvObject, **kwargs)
         if issubclass(iid_or_interface, COMInterface):
-            return self.virt_delegate(iid_or_interface._iid_.ref(), ppvObject)
+            return self.virt_delegate(iid_or_interface._iid_.ref(), ppvObject, **kwargs)
         raise TypeError('Unknown type. Expected IID/Interface.')
     
     @virtual_table.function(ULONG)
@@ -72,28 +72,32 @@ def com_interfacespec(spec: type[IT]):
             
             if itf is None:
                 itf = spec.NULL()
-                hr = self.QueryInterface(spec, byref(itf))
+                hr = self.QueryInterface(spec, byref(itf), _wt_suppress_trace=True)
                 if FAILED(hr): raise COMError(hr)
                 itf = itf.contents
                 qi_cache[spec] = itf
                 guard = _COM_REF_GUARD(itf)
                 setattr(itf, '_com_ref_guard', guard)
                 
-            return getattr(itf, f.__name__)(*args, **kwargs)
+            return getattr(itf, f.__name__)(*args, **kwargs, _wt_virt_up_stack=1)
         return _specified_method
     return _com_interfacespec
 
+TLSIG_REFGUARD = 0x1
+
 class COMClass:
     _clsid_: ClassVar[CLSID]
+    _tl_signal_flags: int
     unk: IUnknown
     
     def __init__(self, clsctx: int = CLSCTX_INPROC_SERVER):
         self.unk = self.create_deref(IUnknown._iid_, clsctx, NULL)
+        self._tl_signal_flags = TLSIG_REFGUARD
         guard = _COM_REF_GUARD(self.unk)
-        setattr(self.unk, '_com_ref_guard', guard)
+        setattr(self, '_com_ref_guard', guard)
     
-    def QueryInterface(self, itf: type[IT], ppv: IDoublePtr[IT]) -> int:
-        return self.unk.QueryInterface(itf, ppv)
+    def QueryInterface(self, itf: type[IT], ppv: IDoublePtr[IT], **kwargs) -> int:
+        return self.unk.QueryInterface(itf, ppv, _wt_virt_up_stack=3, **kwargs)
     
     def __init_subclass__(cls):
         interfaces = list(set(COMClass.build_interfaces(cls)))

@@ -218,6 +218,18 @@ class Scrollbar:
         Disable all the buttons.
         """
         EnableScrollBar(self.window, self.type, ESB_DISABLE_BOTH)
+        
+    def show(self):
+        """
+        Show the scroll bar.
+        """
+        ShowScrollBar(self.window, self.type, TRUE)
+        
+    def hide(self):
+        """
+        Hide the scroll bar.
+        """
+        ShowScrollBar(self.window, self.type, FALSE)
 
 # menu APIs
 class Menu(Handle):
@@ -237,9 +249,78 @@ class Menu(Handle):
             self.menu = menu
             self.value = PtrUtil.get_address(value)
             self.on_click = MultiEvent()
+            
+        @interface_abstract_method
+        def handle(self) -> Any:
+            """
+            Get the menu item handle.
+            """
     
     class MenuItem(MenuAbstractItem):
-        pass
+        def handle(self) -> int:
+            return self.value
+        
+        def check(self):
+            """
+            Check the menu item.
+            """
+            self.menu.check(self.value, True)
+            
+        def uncheck(self):
+            """
+            Uncheck the menu item.
+            """
+            self.menu.check(self.value, False)
+            
+        @property
+        def checked(self) -> bool:
+            return self.menu.get_state(self.value) & MF_CHECKED
+        
+        @checked.setter
+        def checked(self, checked: bool):
+            if checked:
+                self.check()
+            else:
+                self.uncheck()
+                
+        @property
+        def unchecked(self) -> bool:
+            return not self.checked
+        
+        @unchecked.setter
+        def unchecked(self, unchecked: bool):
+            self.checked = not unchecked
+            
+        def enable(self):
+            """
+            Enable the menu item.
+            """
+            self.menu.enable(self.value, True)
+            
+        def disable(self):
+            """
+            Disable the menu item.
+            """
+            self.menu.enable(self.value, False)
+            
+        @property
+        def enabled(self) -> bool:
+            return not (self.menu.get_state(self.value) & (MF_GRAYED | MF_DISABLED))
+        
+        @enabled.setter
+        def enabled(self, enabled: bool):
+            if enabled:
+                self.enable()
+            else:
+                self.disable()
+                
+        @property
+        def disabled(self) -> bool:
+            return not self.enabled
+        
+        @disabled.setter
+        def disabled(self, disabled: bool):
+            self.enabled = not disabled
     
     class SubMenu(MenuAbstractItem):
         _holdref: 'PopupMenu'
@@ -261,6 +342,12 @@ class Menu(Handle):
             Add the submenu into menu.
             """
             return self._holdref.submenu(name)
+    
+        def handle(self) -> 'PopupMenu':
+            return self._holdref
+        
+        def __getitem__(self, index: int) -> TUnion['Menu.MenuItem', 'Menu.SubMenu', None]:
+            return self._holdref[index]
     
     _menu_items: list[MenuItem]
     _bound_window: TUnion['Window', None]
@@ -289,9 +376,19 @@ class Menu(Handle):
     
     def BoundWindow_on_command(self, identifier: int, notify_code: int, hwnd: int):
         for item in self._menu_items:
-            if isinstance(item, self.MenuItem):
-                if item.value == identifier:
-                    item.on_click.execute()
+            self._boundwindow_check_id(identifier, item)
+                    
+    def _boundwindow_check_id(self, identifier: int, item: MenuAbstractItem) -> bool:
+        if isinstance(item, self.MenuItem):
+            if item.value == identifier:
+                item.on_click.execute()
+                return True
+            return False
+        elif isinstance(item, self.SubMenu):
+            for item in item.handle()._menu_items:
+                if self._boundwindow_check_id(identifier, item):
+                    return True
+            return False
     
     def bind(self, window: int | HANDLE):
         """
@@ -299,7 +396,7 @@ class Menu(Handle):
         """
         if isinstance(window, Window) and Abs.managed(window):
             window.on_command += self.BoundWindow_on_command
-            
+    
     def unbind(self, window: int | HANDLE):
         """
         Unbind the menu handling from window (managed window instance).
@@ -336,13 +433,24 @@ class Menu(Handle):
         if state == -1: raise WinException()
         return state
     
-    def check(self, identifier: int, check: bool = False, flags: int = MF_BYCOMMAND) -> int:
+    def check(self, identifier: int, check: bool = True, flags: int = MF_BYCOMMAND) -> int:
         """
         Check or uncheck the menu item.
         """
         if check: extra = MF_CHECKED
         else: extra = MF_UNCHECKED
         result = CheckMenuItem(self, identifier, flags | extra)
+        if result == MAXDWORD:
+            raise WinException()
+        return result
+    
+    def enable(self, identifier: int, enable: bool = True, flags: int = MF_BYCOMMAND) -> int:
+        """
+        Enable or disable the menu item.
+        """
+        if enable: extra = MF_ENABLED
+        else: extra = MF_GRAYED
+        result = EnableMenuItem(self, identifier, flags | extra)
         if result == MAXDWORD:
             raise WinException()
         return result
@@ -415,7 +523,33 @@ class Menu(Handle):
         self.append(popup, name, MF_POPUP)
         item = self.SubMenu(self, popup, popup)
         self._menu_items.append(item)
+        
         return item
+    
+    def count(self) -> int:
+        """
+        Get item count.
+        """
+        return GetMenuItemCount(self)
+    
+    def get_submenu(self, index: int) -> TUnion['PopupMenu', None]:
+        """
+        Get submenu.
+        """
+        menu = GetSubMenu(self, index)
+        if not menu:
+            return None
+        return PopupMenu.foreign_owner(menu)
+    
+    def __getitem__(self, index: int) -> MenuItem | SubMenu | None:
+        if index >= self.count():
+            raise ValueError(f'Menu index {index} out of bounds.')
+        menu = GetSubMenu(self, index)
+        if not menu:
+            info = self.item_info(index, MIIM_ID)
+            return self.MenuItem(self, info.wID)
+        popup = PopupMenu.foreign_owner(menu)
+        return self.SubMenu(self, popup, popup)
 
 class PopupMenu(Menu):
     """
@@ -534,6 +668,12 @@ DWMFLIP3D_EXCLUDEBELOW = 1
 DWMFLIP3D_EXCLUDEABOVE = 2
 DWMFLIP3D_LAST = 3
 
+# Window Corner Preference
+DWMWCP_DEFAULT = 0
+DWMWCP_DONOTROUND = 1
+DWMWCP_ROUND = 2
+DWMWCP_ROUNDSMALL = 3
+
 # System Backdrop Type
 DWMSBT_AUTO = 0
 DWMSBT_NONE = 1
@@ -541,7 +681,7 @@ DWMSBT_MAINWINDOW = 2
 DWMSBT_TRANSIENTWINDOW = 3
 DWMSBT_TABBEDWINDOW = 4
 
-# document "undocumented" composition attribs.
+# document "undocumented" or semi-documented composition attribs.
 WCA_UNDEFINED = 0
 WCA_NCRENDERING_ENABLED = 1
 WCA_NCRENDERING_POLICY = 2
@@ -600,6 +740,19 @@ ACCENT_FLAG_ENABLE_BORDER = (
     ACCENT_FLAG_ENABLE_BORDER_RIGHT | 
     ACCENT_FLAG_ENABLE_BORDER_BOTTOM)
 
+# Accent Policy
+class ACCENTPOLICY(CStructure):
+    _fields_ = [
+        ('AccentState', ACCENT_STATE),
+        ('AccentFlags', UINT),
+        ('GradientColor', COLORREF),
+        ('AnimationId', UINT)
+    ]
+    AccentState: int
+    AccentFlags: int
+    GradientColor: int
+    AnimationId: int
+
 # ToUnicodeEx infrastructure
 _to_unicode_keyboard_state = (BYTE * 256)()
 
@@ -641,7 +794,7 @@ ZBID_SYSTEM_TOOLS = 16
 ZBID_LOCK = 17
 ZBID_ABOVELOCK_UX = 18
 
-# document "undocumented" UAH (User Aero Hooks) infrastructure
+# document "undocumented" UAH (User API Hooks) infrastructure
 WM_UAHDESTROYWINDOW = 0x0090
 WM_UAHDRAWMENU = 0x0091
 WM_UAHDRAWMENUITEM = 0x0092
@@ -818,6 +971,7 @@ class Atom(ControllableValue, ATOM):
 
 SUBCLASSPROC = CALLBACK(LRESULT, HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR)
 
+# ComCtl32 Subclasses API
 @comctl32.foreign(BOOL, HWND, SUBCLASSPROC, UINT_PTR, DWORD_PTR)
 def SetWindowSubclass(hWnd: int, pfnSubclass: FARPROC, uIdSubclass: int, dwRefData: int) -> int: ...
 
@@ -827,30 +981,20 @@ def RemoveWindowSubclass(hWnd: int, pfnSubclass: FARPROC, uIdSubclass: int) -> i
 @comctl32.foreign(LRESULT, HWND, UINT, WPARAM, LPARAM)
 def DefSubclassProc(hWnd: int, uMsg: int, wParam: int, lParam: int) -> int: ...
 
-class ACCENTPOLICY(CStructure):
-    _fields_ = [
-        ('AccentState', ACCENT_STATE),
-        ('AccentFlags', UINT),
-        ('GradientColor', COLORREF),
-        ('AnimationId', UINT)
-    ]
-    AccentState: int
-    AccentFlags: int
-    GradientColor: int
-    AnimationId: int
-
-GCLP_MENUNAME = (-8)
-GCLP_HBRBACKGROUND = (-10)
-GCLP_HCURSOR = (-12)
-GCLP_HICON = (-14)
-GCLP_HMODULE = (-16)
-GCLP_CBWNDEXTRA = (-18)
-GCLP_CBCLSEXTRA = (-20)
-GCLP_WNDPROC = (-24)
-GCLP_STYLE = (-26)
+# GetClassLongPtr / GetClassLong / GetClassWord constants
+GCLP_MENUNAME = GCL_MENUNAME = (-8)
+GCLP_HBRBACKGROUND = GCL_HBRBACKGROUND = (-10)
+GCLP_HCURSOR = GCL_HCURSOR = (-12)
+GCLP_HICON = GCL_HICON = (-14)
+GCLP_HMODULE = GCL_HMODULE = (-16)
+GCLP_CBWNDEXTRA = GCL_CBWNDEXTRA = (-18)
+GCLP_CBCLSEXTRA = GCL_CBCLSEXTRA = (-20)
+GCLP_WNDPROC = GCL_WNDPROC = (-24)
+GCLP_STYLE = GCL_STYLE = (-26)
 GCW_ATOM = (-32)
-GCLP_HICONSM = (-34)
+GCLP_HICONSM = GCL_HICONSM = (-34)
 
+# User32 Menu Bar API
 @user32.foreign(BOOL, HWND, LONG, LONG, PMENUBARINFO)
 def GetMenuBarInfo(hwnd: int, idObject: int, idItem: int, pmbi: IPointer[MENUBARINFO]) -> int: ...
 
@@ -894,6 +1038,9 @@ class MenuBarInfo(MENUBARINFO):
     @item_focused.setter
     def item_focused(self, item_focused: int):
         self.fFocused = item_focused
+
+# Draw/Measure/Compare structures
+# (WM_DRAWITEM, WM_MEASUREITEM, WM_COMPAREITEM)
 
 class DrawItemStruct(DRAWITEMSTRUCT):
     @property
@@ -1082,6 +1229,8 @@ class CompareItemStruct(COMPAREITEMSTRUCT):
     def lcid(self, lcid: int):
         self.dwLocaleId = lcid
 
+# Structure Definitions for WM_GETMINMAXINFO
+
 class MinMaxInfo(MINMAXINFO):
     @property
     def max_size(self) -> tuple[int, int]:
@@ -1114,6 +1263,8 @@ class MinMaxInfo(MINMAXINFO):
     @min_track_size.setter
     def min_track_size(self, min_track_size: GraphicUtils.Size):
         self.ptMinTrackSize = POINT(*GraphicUtils.size_tuple(min_track_size))
+
+# Structure Definitions for WINDOWPOS
 
 class WindowPos(WINDOWPOS):
     @property
@@ -1148,6 +1299,8 @@ class WindowPos(WINDOWPOS):
     def insert_after(self, insert_after: int | HWND):
         self.hwndInsertAfter = insert_after
 
+# Structure Definitions for WINDOWPLACEMENT
+
 class WindowPlacement(WINDOWPLACEMENT):
     @property
     def show_command(self) -> int:
@@ -1173,7 +1326,11 @@ class WindowPlacement(WINDOWPLACEMENT):
     def max_position(self, max_position: GraphicUtils.Point):
         self.ptMaxPosition = POINT(*GraphicUtils.point_tuple(max_position))
 
+# UxTheme Window Theme Attributes API
 WINDOWTHEMEATTRIBUTETYPE = INT
+
+@uxtheme.foreign(HRESULT, HWND, WINDOWTHEMEATTRIBUTETYPE, PVOID, DWORD)
+def SetWindowThemeAttribute(hwnd: int, eAttribute: int, pvAtribute: int, cbAttribute: int): ...
 
 class WTA_OPTIONS(CStructure):
     _fields_ = [
@@ -1189,9 +1346,6 @@ WTNCA_NODRAWICON = 2
 WTNCA_NOSYSMENU = 4
 WTNCA_NOMIRRORHELP = 8
 
-@uxtheme.foreign(HRESULT, HWND, WINDOWTHEMEATTRIBUTETYPE, PVOID, DWORD)
-def SetWindowThemeAttribute(hwnd: int, eAttribute: int, pvAtribute: int, cbAttribute: int): ...
-
 # Window send message type enumeration
 WSMT_SEND = 0
 WSMT_POST = 1
@@ -1201,12 +1355,16 @@ WSMT_WPARAMFORMAT = 4
 WSMT_LPARAMFORMAT = 5
 WSMT_DEFAULTSUBCLASS = 6
 
+# WinAbs Window Messages Range
+WM_ABSFIRST = WM_USER + 777
+WM_ABSLAST  = WM_USER + 800
+
 class Window(Abs.Object, HWND):
     """
     Class, wrapping functionality of Win32 Window.
     """
     try:
-        WINABS_ICON = Icon.from_icon(os.path.normpath(os.path.join(os.path.dirname(__file__), 'data/win-abs.ico')))
+        WINABS_ICON = Icon.from_icon(script_relative('data/win-abs.ico'))
     except Exception as e:
         WINABS_ICON = Icon.load(IDI_APPLICATION)
     
@@ -1386,9 +1544,24 @@ class Window(Abs.Object, HWND):
         def __init__(self):
             self.on_size = MultiEvent()
     
+    class ClassStyles(BitGroup):
+        window: 'Window'
+        
+        def __init__(self, window: 'Window'):
+            self.window = window
+        
+        @property
+        def value(self) -> int:
+            return self.window.class_style
+        
+        @value.setter
+        def value(self, value: int):
+            self.window.class_style = value
+    
     _foreign_cache: dict[int, 'Window'] = {}
     styles: Styles
     props: Props
+    class_styles: ClassStyles
     vscroll: Scrollbar
     hscroll: Scrollbar
     on_create: MultiEvent
@@ -1463,6 +1636,10 @@ class Window(Abs.Object, HWND):
     on_nc_create: MultiEvent
     on_setting_change: MultiEvent
     on_parent_notify: MultiEvent
+    on_query_end_session: MultiEvent
+    on_end_session: MultiEvent
+    on_init_menu_popup: MultiEvent
+    on_set_text: MultiEvent
     notifications: Notifications
     
     class_style: int
@@ -1499,7 +1676,7 @@ class Window(Abs.Object, HWND):
             Window._foreign_cache[hwnd] = window
             window.foreign_init()
             if window2 is not None:
-                window._subclasses.extend(window2._subclasses)
+                window._subclasses.update(window2._subclasses)
         return window
     
     def headless_init(self):
@@ -1513,6 +1690,7 @@ class Window(Abs.Object, HWND):
         self._abs_managed = 'headless' not in kwargs
         self.styles = self.Styles(self)
         self.props = self.Props(self)
+        self.class_styles = self.ClassStyles(self)
         self.vscroll = Scrollbar(self, SB_VERT)
         self.hscroll = Scrollbar(self, SB_HORZ)
         
@@ -1588,6 +1766,10 @@ class Window(Abs.Object, HWND):
         self.on_nc_create = MultiEvent()
         self.on_setting_change = MultiEvent()
         self.on_parent_notify = MultiEvent()
+        self.on_query_end_session = MultiEvent()
+        self.on_end_session = MultiEvent()
+        self.on_init_menu_popup = MultiEvent()
+        self.on_set_text = MultiEvent()
         self.notifications = self.Notifications()
         
         self.headless_init()
@@ -1678,31 +1860,48 @@ class Window(Abs.Object, HWND):
     @property
     def icon(self) -> Cursor | None:
         if self.value:
-            return Icon.foreign_owner(GetClassLongPtrW(self, GCLP_HICON))
+            if cpreproc.ifdef('_M_IX86'):
+                icon = GetClassLongW(self, GCL_HICON)
+            else:
+                icon = GetClassLongPtrW(self, GCLP_HICON)
+            return Icon.foreign_owner(icon)
         return self._icon
     
     @icon.setter
     def icon(self, icon: int | HANDLE):
         if self.value:
-            SetClassLongPtrW(self, GCLP_HICON, PtrUtil.get_address(icon))
+            if cpreproc.ifdef('_M_IX86'):
+                SetClassLongW(self, GCL_HICON, PtrUtil.get_address(icon))
+            else:
+                SetClassLongPtrW(self, GCLP_HICON, PtrUtil.get_address(icon))
         self._icon = icon
     
     @property
     def cursor(self) -> Cursor | None:
         if self.value:
-            return Cursor.foreign_owner(GetClassLongPtrW(self, GCLP_HCURSOR))
+            if cpreproc.ifdef('_M_IX86'):
+                cursor = GetClassLongW(self, GCL_HCURSOR)
+            else:
+                cursor = GetClassLongPtrW(self, GCLP_HCURSOR)
+            return Cursor.foreign_owner(cursor)
         return self._cursor
     
     @cursor.setter
     def cursor(self, cursor: int | HANDLE):
         if self.value:
-            SetClassLongPtrW(self, GCLP_HCURSOR, cursor)
+            if cpreproc.ifdef('_M_IX86'):
+                SetClassLongW(self, GCL_HCURSOR, PtrUtil.get_address(cursor))
+            else:
+                SetClassLongPtrW(self, GCLP_HCURSOR, PtrUtil.get_address(cursor))
         self._cursor = cursor
         
     @property
     def background_brush(self) -> Brush | None:
         if self.value:
-            x = GetClassLongPtrW(self, GCLP_HBRBACKGROUND)
+            if cpreproc.ifdef('_M_IX86'):
+                x = GetClassLongW(self, GCL_HBRBACKGROUND)
+            else:
+                x = GetClassLongPtrW(self, GCLP_HBRBACKGROUND)
         else:
             x = self._background_brush
         if x <= 31:
@@ -1721,20 +1920,30 @@ class Window(Abs.Object, HWND):
             if background_brush <= 31:
                 background_brush += 1
         if self.value:
-            SetClassLongPtrW(self, GCLP_HBRBACKGROUND, background_brush)
+            if cpreproc.ifdef('_M_IX86'):
+                SetClassLongW(self, GCL_HBRBACKGROUND, background_brush)
+            else:
+                SetClassLongPtrW(self, GCLP_HBRBACKGROUND, background_brush)
         else:
             self._background_brush = background_brush
             
     @property
     def small_icon(self) -> Icon | None:
         if self.value:
-            return Icon.foreign_owner(GetClassLongPtrW(self, GCLP_HICONSM))
+            if cpreproc.ifdef('_M_IX86'):
+                small_icon = GetClassLongW(self, GCL_HICONSM)
+            else:
+                small_icon = GetClassLongPtrW(self, GCLP_HICONSM)
+            return Icon.foreign_owner(small_icon)
         return self._small_icon
     
     @small_icon.setter
     def small_icon(self, small_icon: int | HANDLE | None):
         if self.value:
-            SetClassLongPtrW(self, GCLP_HICONSM, small_icon)
+            if cpreproc.ifdef('_M_IX86'):
+                SetClassLongW(self, GCL_HICONSM, PtrUtil.get_address(small_icon))
+            else:
+                SetClassLongPtrW(self, GCLP_HICONSM, PtrUtil.get_address(small_icon))
         else:
             self._small_icon = small_icon
     
@@ -1986,6 +2195,12 @@ class Window(Abs.Object, HWND):
     def on_set_icon(self, icon_type: int, icon: Icon | None) -> int | HANDLE:
         return Sentinel # sentinel value
     
+    def on_get_font(self) -> int | HANDLE | None:
+        return Sentinel # sentinel value  
+    
+    def on_get_text(self) -> str | None:
+        return Sentinel # sentinel value
+    
     # ** Main window procedure ** #
     def window_proc(self, hwnd: int, msg: int, wParam: int, lParam: int) -> int:
         # setup last message structure for access
@@ -2004,40 +2219,40 @@ class Window(Abs.Object, HWND):
                 if self.on_paint(dc): # execute handler
                     return 0 # the message is handled, so return 0
         elif msg == WM_LBUTTONDOWN: # left mouse button down
-            self.on_left_button_down.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_left_button_down.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_LBUTTONUP: # left mouse button up
-            self.on_left_button_up.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_left_button_up.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_LBUTTONDBLCLK: # left mouse button double-clicked
-            self.on_left_button_double_click.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_left_button_double_click.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the messagрe is handled, so return 0
         elif msg == WM_RBUTTONDOWN: # right mouse button down
-            self.on_right_button_down.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_right_button_down.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_RBUTTONUP: # right mouse button up
-            self.on_right_button_up.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_right_button_up.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_RBUTTONDBLCLK: # right mouse button double-clicked
-            self.on_right_button_double_click.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_right_button_double_click.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_MBUTTONDOWN: # middle mouse button down
-            self.on_middle_button_down.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_middle_button_down.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_MBUTTONUP: # middle mouse button up
-            self.on_middle_button_up.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_middle_button_up.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_MBUTTONDBLCLK: # middle mouse button double-clicked
-            self.on_middle_button_double_click.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_middle_button_double_click.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_XBUTTONDOWN: # X mouse button down
-            self.on_x_button_down.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_x_button_down.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_XBUTTONUP: # X mouse button up
-            self.on_x_button_up.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_x_button_up.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_XBUTTONDBLCLK: # X mouse button double-clicked
-            self.on_x_button_double_click.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_x_button_double_click.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_CLOSE: # window closed
             if all(self.on_close.execute()):
@@ -2093,7 +2308,7 @@ class Window(Abs.Object, HWND):
             self.on_set_font.execute(Font.foreign_owner(wParam), LOWORD(lParam) == TRUE)
             return 0 # the message is handled, so return 0
         elif msg == WM_MOUSEWHEEL:
-            self.on_mouse_wheel.execute(SHORT(HIWORD(wParam)).value, LOWORD(wParam), LOWORD(lParam), HIWORD(lParam))
+            self.on_mouse_wheel.execute(SHORT(HIWORD(wParam)).value, LOWORD(wParam), SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_TIMER: # timer message
             self.on_timer.execute(wParam, i_cast(lParam, TIMERPROC))
@@ -2103,7 +2318,7 @@ class Window(Abs.Object, HWND):
             self.on_notify.execute(nmhdr)
             return 0 # the message is handled, so return 0
         elif msg == WM_MOUSEMOVE: # mouse moved
-            self.on_mouse_move.execute(wParam, LOWORD(lParam), HIWORD(lParam))
+            self.on_mouse_move.execute(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             return 0 # the message is handled, so return 0
         elif msg == WM_DRAWITEM: # draw the item (by style *_OWNERDRAW)
             if not self.on_draw_item.empty(): # if has draw item handlers
@@ -2120,7 +2335,7 @@ class Window(Abs.Object, HWND):
             self.on_palette_changed.execute(Palette.foreign_owner(wParam))
             return 0 # the message is handled, so return 0
         elif msg == WM_SETCURSOR: # set window cursor request
-            result = self.on_set_cursor(Window.foreign(wParam), LOWORD(lParam), HIWORD(lParam))
+            result = self.on_set_cursor(Window.foreign(wParam), SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value)
             if result is not None: # return True/False
                 return result
         elif msg == WM_MEASUREITEM: # measure the item
@@ -2162,7 +2377,7 @@ class Window(Abs.Object, HWND):
             if result is not Sentinel:
                 return 0 # otherwise we are handled the message
         elif msg == WM_NCHITTEST: # non-client area hit test message
-            result = self.on_nc_hittest(LOWORD(lParam), HIWORD(lParam)) # call message handler
+            result = self.on_nc_hittest(SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value) # call message handler
             # if message is handled, when return hit test result
             if result is not None: return result
         elif msg == WM_NCCALCSIZE: # non-client area calculate size
@@ -2203,7 +2418,7 @@ class Window(Abs.Object, HWND):
             return 0 # the message is handled, so return 0d
         elif msg == WM_SYSCOMMAND: # on system command received
             # unpack SC_* code and x,y coords and call handler, check boolean return
-            if self.on_sys_command(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_sys_command(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # the message is handled so return 0
             # otherwise, let it fallback
         elif msg == WM_ENTERMENULOOP: # window is entered menu loop
@@ -2300,7 +2515,7 @@ class Window(Abs.Object, HWND):
                 return 0
         elif msg == WM_NCMOUSEMOVE: # the mouse moving over non-client area
             # call the handler and check result, wParam=dwHitTest, lParam=ptMove
-            if not self.on_nc_mouse_move(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if not self.on_nc_mouse_move(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 result = LRESULT()
                 # get the result from DWM default window procedure
                 if not is_null(DwmDefWindowProc):
@@ -2311,62 +2526,62 @@ class Window(Abs.Object, HWND):
                 return 0
         elif msg == WM_NCLBUTTONDOWN: # the left mouse button was pressed over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_left_button_down(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_left_button_down(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCLBUTTONUP: # the left mouse button was released over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_left_button_up(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_left_button_up(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCLBUTTONDBLCLK: # the left mouse button was double-clicked over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_left_button_double_click(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_left_button_double_click(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCRBUTTONDOWN: # the right mouse button was pressed over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_right_button_down(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_right_button_down(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCRBUTTONUP: # the right mouse button was released over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_right_button_up(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_right_button_up(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCRBUTTONDBLCLK: # the right mouse button was double-clicked over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_right_button_double_click(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_right_button_double_click(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCXBUTTONDOWN: # the X mouse button was pressed over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_x_button_down(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_x_button_down(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCXBUTTONUP: # the X mouse button was released over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_x_button_up(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_x_button_up(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCXBUTTONDBLCLK: # the X mouse button was double-clicked over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_x_button_double_click(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_x_button_double_click(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCMBUTTONDOWN: # the middle mouse button was pressed over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_middle_button_down(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_middle_button_down(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCMBUTTONUP: # the middle mouse button was released over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_middle_button_up(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_middle_button_up(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_NCMBUTTONDBLCLK: # the middle mouse button was double-clicked over non-client area
             # call the handler and check the boolean result
-            if self.on_nc_middle_button_double_click(wParam, LOWORD(lParam), HIWORD(lParam)):
+            if self.on_nc_middle_button_double_click(wParam, SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value):
                 return 0 # if the message is handled then return 0
             # otherwise let it fallback
         elif msg == WM_CAPTURECHANGED: # the mouse capture has been changed
@@ -2482,7 +2697,7 @@ class Window(Abs.Object, HWND):
             notify_msg = LOWORD(wParam)
             # WM_XBUTTONDOWN High(wParam)=wXButtonPressed
             if notify_msg == WM_XBUTTONDOWN:
-                self.on_parent_notify.execute(notify_msg, (HIWORD(wParam), LOWORD(lParam), HIWORD(lParam)))
+                self.on_parent_notify.execute(notify_msg, (HIWORD(wParam), SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value))
             # WM_CREATE/WM_DESTROY High(wParam)=wID, lParam=hWnd
             elif notify_msg == WM_CREATE or notify_msg == WM_DESTROY:
                 self.on_parent_notify.execute(notify_msg, (HIWORD(wParam), Window.foreign(lParam)))
@@ -2493,11 +2708,55 @@ class Window(Abs.Object, HWND):
             elif (notify_msg == WM_LBUTTONDOWN or 
                   notify_msg == WM_MBUTTONDOWN or 
                   notify_msg == WM_RBUTTONDOWN):
-                self.on_parent_notify.execute(notify_msg, (LOWORD(lParam), HIWORD(lParam)))
+                self.on_parent_notify.execute(notify_msg, (SHORT(LOWORD(lParam)).value, SHORT(HIWORD(lParam)).value))
             # unknown notify messages are not marshalling and 
             # present as High(wParam) and lParam
             else:
                 self.on_parent_notify.execute(notify_msg, (HIWORD(wParam), lParam))
+            return 0 # message is handled
+        elif msg == WM_QUERYENDSESSION:
+            # call the handler, one handler returns False Session End aborted
+            if self.on_query_end_session.execute():
+                return TRUE # continue the Session End
+            return FALSE
+        elif msg == WM_ENDSESSION:
+            # call the handler
+            self.on_end_session.execute()
+            return 0 # the message handled
+        elif msg == WM_INITMENUPOPUP:
+            # call the handler, wParam=hMenuPopup, LOWORD(lParam)=uPos, HIWORD(lParam)=fSystemMenu
+            self.on_init_menu_popup.execute(PopupMenu.foreign_owner(wParam), LOWORD(lParam), HIWORD(lParam) == TRUE)
+            return 0 # the message handled
+        elif msg == WM_SETTEXT:
+            # call the handler, lParam=lpszText
+            self.on_set_text.execute(LPWSTR(lParam).value if lParam else '')
+            return 0 # the message handled
+        elif msg == WM_GETTEXT:
+            # call the handler, wParam=nCapacity, lParam=lpszBuffer
+            value = self.on_get_text()
+            if value is not Sentinel: # if method handled
+                if (value is None) or (wParam <= 0) or (not lParam):
+                    return 0 # no text (or invalid arguments)
+                memcpy(lParam, value, wParam)
+                return min(wParam, len(value)) # number of copied symbols
+            # otherwise let it fallback
+        elif msg == WM_GETTEXTLENGTH:
+            # call the handler
+            value = self.on_get_text()
+            if value is not Sentinel: # if method handled
+                if value is None:
+                    return 0 # null length
+                return len(value) # text length
+            # otherwise let it fallback
+        elif msg == WM_GETFONT:
+            # call the handler
+            value = self.on_get_font()
+            if value is not Sentinel: # if method handled
+                if value is None:
+                    return 0 # null font
+                # return font
+                return value.value if isinstance(value, HANDLE) else value
+            # otherwise let it fallback
         else:
             # unknown window message received
             result = self.on_unknown_message.execute(hwnd, msg, wParam, lParam) # trying to call all unknown message handlers
@@ -3005,6 +3264,8 @@ class Window(Abs.Object, HWND):
         """
         Set the composition attribute of window.
         """
+        if isinstance(value, int):
+            value = INT(value)
         wcad = WINDOWCOMPOSITIONATTRIBDATA(attribute, addressof(value), sizeof(value))
         hr = SetWindowCompositionAttribute(self, wcad.ref())
         if FAILED(hr): raise COMError(hr)
@@ -3742,6 +4003,96 @@ class MDIChildWindow(Window):
     def default_window_proc(self, hwnd: int, msg: int, wParam: int, lParam: int) -> int:
         return DefMDIChildProcW(hwnd, msg, wParam, lParam)
 
+class Accelerator(ACCEL):
+    on_triggered: MultiEvent
+    
+    def __init__(self, flags: int = 0, key: int = 0, identifier: int = 0):
+        super().__init__(flags, key, identifier)
+        self.on_triggered = MultiEvent()
+    
+    @classmethod
+    def string(cls, string: str) -> Self:
+        flags = 0
+        key = 0
+        components = string.lower().split('+')
+        for component in components:
+            component = component.strip()
+            if component in ('ctrl', 'ctl', 'control'):
+                if flags & FCONTROL:
+                    raise ValueError('Greater than 1 ctrls is not allowed.')
+                flags |= FCONTROL
+            elif component == 'alt':
+                if flags & FALT:
+                    raise ValueError('Greater than 1 alts is not allowed.')
+                flags |= FALT
+            elif component == 'shift':
+                if flags & FSHIFT:
+                    raise ValueError('Greater than 1 shifts is not allowed.')
+                flags |= FSHIFT
+            else:
+                if key:
+                    raise ValueError('Greater than 1 additional keys is not allowed.')
+                if component == 'left':
+                    key = VK_LEFT
+                elif component == 'right':
+                    key = VK_RIGHT
+                elif component in ('top', 'up'):
+                    key = VK_UP
+                elif component in ('bottom', 'down'):
+                    key = VK_DOWN
+                elif component == 'space':
+                    key = VK_SPACE
+                elif component in ('return', 'enter'):
+                    key = VK_RETURN
+                elif component in ('back', 'backspace'):
+                    key = VK_BACK
+                elif component == 'tab':
+                    key = VK_TAB
+                elif component in ('esc', 'escape'):
+                    key = VK_ESCAPE
+                elif component in ('del', 'delete'):
+                    key = VK_DELETE
+                elif component in ('plus', 'pl', 'pos', 'positive'):
+                    key = VK_OEM_PLUS
+                elif component in ('minus', 'mi', '-', 'neg', 'negative'):
+                    key = VK_OEM_MINUS
+                elif component.startswith('f') and len(component) in (2, 3):
+                    number = int(component[1:])
+                    if number > 24 or number < 1:
+                        raise ValueError(f'Invalid Functional key number: {number}')
+                    key = VK_F1 + (number - 1)
+                else:
+                    if len(component) != 1:
+                        raise ValueError(f'Unrecognized string component: "{component}".')
+                    key = ord(component.upper())
+                    if key < 32 or key > 90:
+                        raise ValueError(f'Unrecognized key, must be from "space" to "Z": "{component.upper()}".')
+                flags |= FVIRTKEY
+        return cls(flags, key, Identifiers[f'WinAbs.Accelerators->Accels[{string}]'])
+    
+    def _bind(self, window: Window):
+        window.on_command += self._on_command
+        
+    def _on_command(self, identifier: int, notify_code: int, hwnd: int):
+        if identifier == self.identifier:
+            self.on_triggered.execute()
+    
+    @property
+    def flags(self) -> int:
+        return self.fVirt
+    
+    @flags.setter
+    def flags(self, flags: int):
+        self.fVirt = flags
+        
+    @property
+    def identifier(self) -> int:
+        return self.cmd
+    
+    @identifier.setter
+    def identifier(self, identifier: int):
+        self.cmd = identifier
+
 class AcceleratorTable(Handle):
     """
     The Win32 accelerator table.
@@ -3758,6 +4109,10 @@ class AcceleratorTable(Handle):
         table = AcceleratorTable(hAccel)
         table.window = window
         table.entries = entries
+        if window and isinstance(window, Window) and Abs.managed(window):
+            for entry in table.entries:
+                if isinstance(entry, Accelerator):
+                    entry._bind(window)
         return table
     
     def close(self):
@@ -3765,6 +4120,7 @@ class AcceleratorTable(Handle):
             raise WinException()
         self._closed = True
 
+# ThreadLoopUnit eXception action enumeration
 TLUX_PASS = 0
 TLUX_STOP = 1
 TLUX_RAISE = 2
@@ -3774,8 +4130,9 @@ class ThreadLoopUnit:
     The thread loop unit class.
     """
     
-    RUNNING_LOOPS: dict[int, Self] = {}
-    ALL_LOOPS: dict[int, Self] = {}
+    RUNNING_LOOPS: ClassVar[dict[int, Self]] = {}
+    ALL_LOOPS: ClassVar[dict[int, Self]] = {}
+    ON_LAUNCHED: ClassVar[MultiEvent] = MultiEvent()
     
     @classmethod
     def current(cls, running: bool = False) -> TUnion[Self, None]:
@@ -3795,6 +4152,7 @@ class ThreadLoopUnit:
     thread_id: int
     running: bool
     foreign: bool
+    windows_hooks: list[Callable[[int, int, int], None]]
     
     def __init__(self, thread_id: int | None = None):
         # thread loop events
@@ -3812,6 +4170,7 @@ class ThreadLoopUnit:
             self.thread_id = GetCurrentThreadId()
             self.foreign = False
         self.ALL_LOOPS[self.thread_id] = self
+        self.windows_hooks = []
     
     def post(self, message: int, wParam: int, lParam: int):
         """
@@ -3838,11 +4197,20 @@ class ThreadLoopUnit:
         if self.foreign:
             raise RuntimeError('Not allowed to run event cycle on foreign thread loop.')
         
+        def hook(nCode: int, wParam: int, lParam: int) -> int:
+            for hook in self.windows_hooks:
+                hook(nCode, wParam, lParam)
+            return CallNextHookEx(NULL, nCode, wParam, lParam)
+        hookProc = HOOKPROC(hook)
+        hHook = SetWindowsHookEx(WH_CBT, hookProc, NULL, GetCurrentThreadId())
+        
         # set the MSG structure and running state
         self.running = True
         msg = MSG()
         pMsg = byref(msg)
         self.RUNNING_LOOPS[self.thread_id] = self
+        
+        self.ON_LAUNCHED.execute()
         
         while self.running:
             try:
@@ -3868,6 +4236,7 @@ class ThreadLoopUnit:
                 elif tlux == TLUX_PASS:
                     continue
         
+        UnhookWindowsHookEx(hHook)
         del self.RUNNING_LOOPS[self.thread_id]
         self.on_destroy.execute() # execute the application.on_destroy because application event loop was destroyed
 
@@ -3887,6 +4256,12 @@ class ThreadLoopUnit:
         if isinstance(exception, KeyboardInterrupt):
             return TLUX_STOP
         return TLUX_RAISE
+    
+    def set_current(self):
+        """
+        Set this Thread loop unit current.
+        """
+        self.ALL_LOOPS[self.thread_id] = self
 
 class WindowLoopUnit(ThreadLoopUnit):
     """
@@ -4006,7 +4381,7 @@ class MessagesT:
     def __getitem__(self, message: str) -> int:
         message_id = self._messages.get(message, None)
         if message_id is None:
-            buffer = create_string_buffer(message)
+            buffer = create_unicode_buffer(message)
             message_id = RegisterWindowMessageW(buffer)
             if not message_id:
                 raise WinException()
@@ -4100,7 +4475,11 @@ class Control(Window):
     
     def __init__(self, parent: int | HWND=None, identifier: int | HMENU=None, **kwargs):
         super().__init__()
-        self._style = WS_CHILD | WS_VISIBLE
+        self._style = WS_VISIBLE
+        if parent is not None:
+            self._style |= WS_CHILD
+        else:
+            self._style |= WS_OVERLAPPEDWINDOW
         self._identifier = identifier
         self._parent = parent
     

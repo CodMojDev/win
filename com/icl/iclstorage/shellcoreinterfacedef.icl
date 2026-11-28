@@ -5,6 +5,7 @@
 // Interface Contract Language description of ShObjIdl_core
 //
 
+.commentext WARNING: This file doesn't fully represent generated version because of entered changes
 .gencomment
 
 //
@@ -47,6 +48,7 @@ silent
 	pie MSG PMSG
 	pie RECT PRECT
 	pie TBBUTTON LPTBBUTTON
+	pie IMalloc LPMALLOC
 }
 
 // [Generator-Only] Alias to generator type map
@@ -2475,7 +2477,540 @@ IU IFileIsInUse
 	cf CloseFile
 }
 
+ed FDE_OVERWRITE_RESPONSE
+{
+    ee FDEOR_DEFAULT 0 // The application has not handled the event, and the dialog should put up UI asking the user
+                       // whether or not the file should be overwritten and be returned from the dialog
+    ee FDEOR_ACCEPT 1  // The application has decided that the file should be returned from the dialog
+    ee FDEOR_REFUSE 2  // The application has decided that the file should not be returned from the dialog
+}
 
+ed FDE_SHAREVIOLATION_RESPONSE
+{
+    ee FDESVR_DEFAULT 0  // The application has not handled the event.  The dialog will put up UI indicating the file
+                         // is in use, and a different file must be chosen.
+    ee FDESVR_ACCEPT 1   // The application has decided that the file should be returned from the dialog
+    ee FDESVR_REFUSE 2   // The application has decided that the file should not be returned from the dialog
+}
+
+ed FDAP
+{
+    ee FDAP_BOTTOM 0 // The place is added to the bottom of the default list.
+    ee FDAP_TOP 1 // The place is added to the top of the default list.
+}
+
+ed FILEOPENDIALOGOPTIONS
+{
+	ee FOS_OVERWRITEPROMPT 0x00000002 			// (on by default in the save dialog)
+	ee FOS_STRICTFILETYPES 0x00000004 			// In the save dialog, only allow the user to choose a file that has
+												// one of the file extensions provided in SetFileTypes.
+	ee FOS_NOCHANGEDIR 0x00000008 				// Don't change the current working directory
+	ee FOS_PICKFOLDERS 0x00000020 				// Invoke the open dialog in folder picking mode.
+	ee FOS_FORCEFILESYSTEM 0x00000040   		// Ensure that items returned are filesystem items.
+	ee FOS_ALLNONSTORAGEITEMS 0x00000080 		// Allow choosing items that have no storage.
+	ee FOS_NOVALIDATE 0x00000100
+	ee FOS_ALLOWMULTISELECT 0x00000200
+	ee FOS_PATHMUSTEXIST 0x00000800      		// (on by default)
+	ee FOS_FILEMUSTEXIST 0x00001000     		// (on by default in the open dialog and folder picker)
+	ee FOS_CREATEPROMPT 0x00002000
+	ee FOS_SHAREAWARE 0x00004000
+	ee FOS_NOREADONLYRETURN 0x00008000  		// (on by default in the save dialog)
+	ee FOS_NOTESTFILECREATE 0x00010000  		// Avoid testing the creation of the chosen file in the save dialog
+												// (specifying this flag will circumvent some useful error handling, such as access denied)
+	ee FOS_HIDEMRUPLACES 0x00020000     		// (not used in Win7)
+	ee FOS_HIDEPINNEDPLACES 0x00040000  		// Don't display the standard namespace locations in the navigation pane.
+												// (generally used along with AddPlace)
+	ee FOS_NODEREFERENCELINKS 0x00100000 		// Don't treat shortcuts as their target files.
+	ee FOS_OKBUTTONNEEDSINTERACTION 0x00200000 	// Only enable the OK button if the user has done something in the view.
+	ee FOS_DONTADDTORECENT 0x02000000 			// Don't add the chosen file to the recent documents list (SHAddToRecentDocs)
+	ee FOS_FORCESHOWHIDDEN 0x10000000 			// Show all files including system and hidden files.
+	ee FOS_DEFAULTNOMINIMODE 0x20000000 		// (not used in Win7)
+	ee FOS_FORCEPREVIEWPANEON 0x40000000
+	ee FOS_SUPPORTSTREAMABLEITEMS 0x80000000 	// Indicates the caller will use BHID_Stream to open contents, no need to download the file
+}
+
+I IShellItemFilter
+{
+	iid 2659B475-EEB8-48b7-8F07-B378810F48CF
+	cf IncludeItem psi P.IShellItem
+	cf GetEnumFlagsForItem psi P.IShellItem pgrfFlags P.SHCONTF
+}
+
+I IFileDialog ex IModalWindow
+{
+	iid 42f85136-db7e-439c-85f1-e4075d135fc8
+	cf SetFileTypes cFileTypes UINT rgFilterSpec P.COMDLG_FILTERSPEC
+	cf SetFileTypeIndex iFileType UINT
+	cf GetFileTypeIndex piFileType P.UINT
+	cf Advise pfde FD.P.IFileDialogEvents pdwCookie P.DWORD
+	cf Unadvise dwCookie DWORD
+	cf SetOptions fos FILEOPENDIALOGOPTIONS
+	cf GetOptions pfos P.FILEOPENDIALOGOPTIONS
+	cf SetDefaultFolder psi P.IShellItem
+	cf GetFolder ppsi P.P.IShellItem
+	cf GetCurrentSelection ppsi P.P.IShellItem
+	cf SetFileName pszName LPCWSTR
+	cf GetFileName pszName P.LPWSTR
+	cf SetTitle pszTitle LPCWSTR
+	cf SetOkButtonLabel pszText LPCWSTR
+	cf SetFileNameLabel pszLabel LPCWSTR
+	cf GetResult ppsi P.P.IShellItem
+	cf AddPlace psi P.IShellItem fdap FDAP
+	cf SetDefaultExtension pszDefaultExtension LPCWSTR
+	cf Close hr HRESULT
+	cf SetClientGuid guid R.GUID
+	cf ClearClientData
+	cf SetFilter pFilter P.IShellItemFilter
+}
+
+IU IFileDialogEvents
+{
+	iid 973510db-7d7f-452b-8975-74a85828d354
+	cf OnFileOk pfd P.IFileDialog
+	cf OnFolderChanging pfd P.IFileDialog psiFolder P.IShellItem
+	cf OnFolderChange pfd P.IFileDialog
+	cf OnSelectionChange pfd P.IFileDialog
+	cf OnShareViolation pfd P.IFileDialog psi P.IShellItem pResponse P.FDE_SHAREVIOLATION_RESPONSE
+	cf OnTypeChange pfd P.IFileDialog
+	cf OnOverwrite pfd P.IFileDialog psi P.IShellItem pResponse P.FDE_OVERWRITE_RESPONSE
+}
+
+I IFileSaveDialog ex IFileDialog
+{
+	iid 84bccd23-5fde-4cdb-aea4-af64b83d78ab
+	cf SetSaveAsItem psi P.IShellItem
+	cf SetProperties pStore P.IPropertyStore
+	cf SetCollectedProperties pList P.IPropertyDescriptionList fAppendDefault BOOL
+	cf GetProperties ppStore P.P.IPropertyStore
+	cf ApplyProperties psi P.IShellItem pStore P.IPropertyStore hwnd HWND pSink P.IFileOperationProgressSink
+}
+
+I IFileOpenDialog ex IFileDialog
+{
+	iid d57c7288-d4ad-4768-be02-9d969532d960
+	cf GetResults ppenum P.P.IShellItemArray
+	cf GetSelectedItems ppsai P.P.IShellItemArray
+}
+
+ed CDCONTROLSTATEF
+{
+    ee CDCS_INACTIVE 0x00000000
+    ee CDCS_ENABLED 0x00000001
+    ee CDCS_VISIBLE 0x00000002
+    ee CDCS_ENABLEDVISIBLE 0x00000003
+}
+
+// Some facts:
+// - Controls are added before the dialog is shown.  Their relative layout is implied by the order in which
+//    they are added. Controls may be added below or above the standard set of controls.
+//    Controls can not be removed or added afterwards, but they may be hidden or disabled at any time.
+//    Their labels may be changed at any time.
+// - Some controls are container controls: combobox, toolsmenu, opendropdown, radiogroup.  These may have
+//   items added to them.
+// - Items with a container control are "immutable", except for their enabled/visible state.  They can be
+//    added and removed at will.  There is no ability to position items within a container - they appear in the
+//    order they were added.  IDs for items are scoped to their parent control.
+// - Container controls have the notion of a "selected item", with the exception of the toolsmenu.
+// - radiobuttongroups behave exactly like comboboxes.  The radio buttons within the group are treated exactly
+//    like items in a combobox, one of which can be the "selected item".
+
+IU IFileDialogCustomize
+{
+	iid e6fdd21a-163f-4975-9c8c-a69f1ba37034
+	cf EnableOpenDropDown dwIDCtl DWORD
+	cf AddMenu dwIDCtl DWORD pszLabel LPCWSTR
+	cf AddPushButton dwIDCtl DWORD pszLabel LPCWSTR
+	cf AddComboBox dwIDCtl DWORD
+	cf AddRadioButtonList dwIDCtl DWORD
+	cf AddCheckButton dwIDCtl DWORD pszLabel LPCWSTR bChecked BOOL
+	cf AddEditBox dwIDCtl DWORD pszText LPCWSTR
+	cf AddSeparator dwIDCtl DWORD
+	cf AddText dwIDCtl DWORD pszText LPCWSTR
+	cf SetControlLabel dwIDCtl DWORD pszLabel LPCWSTR
+	cf GetControlState dwIDCtl DWORD pdwState P.CDCONTROLSTATEF
+	cf SetControlState dwIDCtl DWORD dwState CDCONTROLSTATEF
+	cf GetEditBoxText dwIDCtl DWORD ppszText P.LPWSTR
+	cf SetEditBoxText dwIDCtl DWORD pszText LPCWSTR
+	cf GetCheckButtonState dwIDCtl DWORD pbChecked P.BOOL
+	cf SetCheckButtonState dwIDCtl DWORD bChecked BOOL
+	cf AddControlItem dwIDCtl DWORD dwIDItem DWORD pszLabel LPCWSTR
+	cf RemoveControlItem dwIDCtl DWORD dwIDItem DWORD
+	cf RemoveAllControlItems dwIDCtl DWORD
+	cf GetControlItemState dwIDCtl DWORD dwIDItem DWORD pdwState P.CDCONTROLSTATEF
+	cf SetControlItemState dwIDCtl DWORD dwIDItem DWORD dwState CDCONTROLSTATEF
+	cf GetSelectedControlItem dwIDCtl DWORD pdwIDItem P.DWORD
+	cf SetSelectedControlItem dwIDCtl DWORD dwIDItem DWORD
+	cf StartVisualGroup dwIDCtl DWORD pszLabel LPCWSTR
+	cf EndVisualGroup
+	cf MakeProminent dwIDCtl DWORD
+	cf SetControlItemText dwIDCtl DWORD dwIDItem DWORD pszLabel LPCWSTR
+}
+
+ed ASSOCIATIONLEVEL
+{
+	ee AL_MACHINE
+	ee AL_EFFECTIVE
+	ee AL_USER
+}
+
+ed ASSOCIATIONTYPE
+{
+	ee AT_FILEEXTENSION
+	ee AT_URLPROTOCOL
+	ee AT_STARTMENUCLIENT
+	ee AT_MIMETYPE
+}
+
+IU IApplicationAssociationRegistration
+{
+	iid 4e530b0a-e611-4c77-a3ac-9031d022281b
+	cf QueryCurrentDefault pszQuery LPCWSTR atQueryType ASSOCIATIONTYPE alQueryLevel ASSOCIATIONLEVEL ppszAssociation P.LPWSTR
+	cf QueryAppIsDefault pszQuery LPCWSTR atQueryType ASSOCIATIONTYPE alQueryLevel ASSOCIATIONLEVEL pszAppRegistryName LPCWSTR pfDefault P.BOOL
+	cf QueryAppIsDefaultAll alQueryLevel ASSOCIATIONLEVEL pszAppRegistryName LPCWSTR pfDefault P.BOOL
+	cf SetAppAsDefault pszAppRegistryName LPCWSTR pszSet LPCWST atSetType ASSOCIATIONTYPE
+	cf SetAppAsDefaultAll pszAppRegistryName LPCWSTR
+	cf ClearUserAssociations
+}
+
+ff shell32.SHCreateAssociationRegistration HRESULT REFIID P.PVOID
+
+sd DELEGATEITEMID
+{
+	sf IWord cbSize
+	sf IWord wOuter
+	sf IWord cbInner
+	sf IArrayFixedSize[IByte,1] rgb
+}
+
+IU IDelegateFolder
+{
+	iid ADD8BA80-002B-11D0-8F0F-00C04FD7D062
+	cf SetItemAlloc pmalloc P.IMalloc
+}
+
+ed BROWSERFRAMEOPTIONS
+{
+	ee BFO_NONE                            0x00000000      // Do nothing.
+	ee BFO_BROWSER_PERSIST_SETTINGS        0x00000001      // Does this item want the browser stream? (Same window position as IE browser windows?)
+	ee BFO_RENAME_FOLDER_OPTIONS_TOINTERNET 0x00000002     // Rename "Folder Options" to "Internet Options" in the Tools or View menu?
+	ee BFO_BOTH_OPTIONS                    0x00000004      // Keep both "Folder Options" and "Internet Options" in the Tools or View menu?
+	ee BIF_PREFER_INTERNET_SHORTCUT        0x00000008      // NSE would prefer a .url shortcut over a .lnk shortcut
+	ee BFO_BROWSE_NO_IN_NEW_PROCESS        0x00000010      // Specify this flag if you don't want the "Browse in New Process" via invoking a shortcut.
+	ee BFO_ENABLE_HYPERLINK_TRACKING       0x00000020      // Does this NSE want it's display name tracked to determine when hyperlinks should be tagged as previously used?
+	ee BFO_USE_IE_OFFLINE_SUPPORT          0x00000040      // Use "Internet Explorer"'s offline support?
+	ee BFO_SUBSTITUE_INTERNET_START_PAGE   0x00000080      // Does this NSE want to use the Start Page support?
+	ee BFO_USE_IE_LOGOBANDING              0x00000100      // Use the Brand block in the Toolbar.  (Spinning globe or whatever it is this year)
+	ee BFO_ADD_IE_TOCAPTIONBAR             0x00000200      // Should " - Internet Explorer" be appended to display name in the Captionbar
+	ee BFO_USE_DIALUP_REF                  0x00000400      // Should the DialUp ref count get a ref while the browse is navigated to this location?  This will also enable the ICW and Software update.
+	ee BFO_USE_IE_TOOLBAR                  0x00000800      // Should the IE toolbar be used?
+	ee BFO_NO_PARENT_FOLDER_SUPPORT        0x00001000      // Can you NOT navigate to a parent folder?  Used for Backspace button to parent folder or the View.GoTo.ParentFolder feature.
+	ee BFO_NO_REOPEN_NEXT_RESTART          0x00002000      // Browser windows are NOT reopened the next time the shell boots if the windows were left open on the previous logoff.  Does this NSE want the same feature?
+	ee BFO_GO_HOME_PAGE                    0x00004000      // Add "Home Page" to menu (Go).
+	ee BFO_PREFER_IEPROCESS                0x00008000      // prefers to use IEXPLORE.EXE over EXPLORER.EXE
+	ee BFO_SHOW_NAVIGATION_CANCELLED       0x00010000      // If navigation is aborted, show the "Action Cancelled" HTML page.
+	ee BFO_USE_IE_STATUSBAR                0x00020000      // Use the persisted IE status bar settings
+	ee BFO_QUERY_ALL                       -1 // Return all values set.
+}
+
+IU IBrowserFrameOptions
+{
+	iid 10DF43C8-1DBE-11d3-8B34-006097DF5BD4
+	cf GetFrameOptions dwMask BROWSERFRAMEOPTIONS pdwOptions P.BROWSERFRAMEOPTIONS
+}
+
+ed NWMF
+{
+    ee NWMF_UNLOADING        0x00000001  // The query is occuring during onBeforeUnload or onUnload
+    ee NWMF_USERINITED       0x00000002  // The query is occuring in the context of what trident considers to be a user initiated action
+    ee NWMF_FIRST            0x00000004  // This is the first query since the begining of the last user initiated action
+    ee NWMF_OVERRIDEKEY      0x00000008  // The override key was pressed at the time the query was made
+    ee NWMF_SHOWHELP         0x00000010  // New window is an HTML help window
+    ee NWMF_HTMLDIALOG       0x00000020  // New window is an HTML dialog
+    ee NWMF_FROMDIALOGCHILD  0x00000040  // Called from an HTML dialog - do not show UI in parent window
+    ee NWMF_USERREQUESTED    0x00000080  // There is no doubt the user requested this window (from RClick->Open in New Window, or Shift+Clicked a link)
+    ee NWMF_USERALLOWED      0x00000100  // This popup is the result of the user requesting a replay that resulted in a refresh
+    ee NWMF_FORCEWINDOW      0x00010000  // This popup should be forced to open in a new window
+    ee NWMF_FORCETAB         0x00020000  // This popup should be forced to open in a new tab
+    ee NWMF_SUGGESTWINDOW    0x00040000  // This popup should open in a new window unless user forced pop-ups to a tab
+    ee NWMF_SUGGESTTAB       0x00080000  // This popup should open in a new tab unless user forced pop-ups to a window
+    ee NWMF_INACTIVETAB      0x00100000  // This popup came from an inactive tab
+}
+
+IU INewWindowManager
+{
+	iid D2BC4C84-3F72-4a52-A604-7BCBF3982CBB
+	cf EvaluateNewWindow pszUrl LPCWSTR pszName LPCWSTR pszUrlContext LPCWSTR pszFeatures LPCWSTR fReplace BOOL dwFlags DWORD dwUserActionTime DWORD
+}
+
+ed ATTACHMENT_PROMPT
+{
+	ee ATTACHMENT_PROMPT_NONE              0x0000
+	ee ATTACHMENT_PROMPT_SAVE              0x0001
+	ee ATTACHMENT_PROMPT_EXEC              0x0002
+	ee ATTACHMENT_PROMPT_EXEC_OR_SAVE      0x0003
+}
+
+ed ATTACHMENT_ACTION
+{
+	ee ATTACHMENT_ACTION_CANCEL            0x0000
+	ee ATTACHMENT_ACTION_SAVE              0x0001
+	ee ATTACHMENT_ACTION_EXEC              0x0002
+}
+
+IU IAttachmentExecute
+{
+	iid 73db1241-1e85-4581-8e4f-a81e1d0f8c57
+	cf SetClientTitle pszTitle LPCWSTR
+	cf SetClientGuid guid REFGUID
+	cf SetLocalPath pszLocalPath LPCWSTR
+	cf SetFileName pszFileName LPCWSTR
+	cf SetSource pszSource LPCWSTR
+	cf SetReferrer pszReferrer LPCWSTR
+	cf CheckPolicy
+	cf Prompt hwnd HWND prompt ATTACHMENT_PROMPT paction P.ATTACHMENT_ACTION
+	cf Save
+	cf Execute hwnd HWND pszVerb LPCWSTR phProcess P.HANDLE
+	cf SaveWithUI hwnd HWND
+	cf ClearClientState
+}
+
+sd SMDATA
+{
+	sf IDword dwMask
+	sf IDword dwFlgs
+	sf IHandle hmenu
+	sf IHandle hwnd
+	sf IUint uId
+	sf IUint uIdParent
+	sf IUint uIdAncestor
+	sf IPointer[IUnknown] punk
+	sf IPointer[ITEMIDLIST_ABSOLUTE] pidlFolder
+	sf IPointer[ITEMIDLIST] pidlItem
+	sf IPointer[IShellFolder] psf
+	sf IVoidPtrT pvUserData
+}
+pie SMDATA LPSMDATA
+
+sd SMINFO
+{
+	sf IDword dwMask
+	sf IDword dwType
+	sf IDword dwFlags
+	sf IInt iIcon
+}
+pie SMINFO PSMINFO
+
+sd SMCSHCHANGENOTIFYSTRUCT
+{
+	sf ILong lEvent
+	sf IPointer[ITEMIDLIST_ABSOLUTE] pidl1
+	sf IPointer[ITEMIDLIST_ABSOLUTE] pidl2
+}
+pie PSMCSHCHANGENOTIFYSTRUCT
+
+ed SMINFOMASK
+{
+	ee SMIM_TYPE 1
+	ee SMIM_FLAGS 2
+	ee SMIM_ICON 4
+}
+
+ed SMINFOTYPE
+{
+	ee SMIT_SEPARATOR 1
+	ee SMIT_STRING 2
+}
+
+ed tagSMINFOFLAGS
+{
+    ee SMIF_ICON           0x00000001       // Show an icon
+    ee SMIF_ACCELERATOR    0x00000002       // Underline the character marked w/ '&'
+    ee SMIF_DROPTARGET     0x00000004       // Item is a drop target
+    ee SMIF_SUBMENU        0x00000008       // Item has a submenu
+    ee SMIF_CHECKED        0x00000020       // Item has a Checkmark
+    ee SMIF_DROPCASCADE    0x00000040       // Item can cascade out during drag/drop
+    ee SMIF_HIDDEN         0x00000080       // Don't display item
+    ee SMIF_DISABLED       0x00000100       // Should be unselectable. Gray.
+    ee SMIF_TRACKPOPUP     0x00000200       // Should be unselectable. Gray.
+    ee SMIF_DEMOTED        0x00000400       // Display item in "Demoted" state.
+    ee SMIF_ALTSTATE       0x00000800       // Displayed in "Altered State"
+    ee SMIF_DRAGNDROP      0x00001000       // If item that is being dragged hovers over an item for long enough then it SMC_EXECs that item
+    ee SMIF_NEW            0x00002000       // Item is newly-installed or otherwise attractive (XP)
+}
+
+eq SMC_INITMENU            0x00000001  // The callback is called to init a menuband
+eq SMC_CREATE              0x00000002
+eq SMC_EXITMENU            0x00000003  // The callback is called when menu is collapsing
+eq SMC_GETINFO             0x00000005  // The callback is called to return DWORD values
+eq SMC_GETSFINFO           0x00000006  // The callback is called to return DWORD values
+eq SMC_GETOBJECT           0x00000007  // The callback is called to get some object
+eq SMC_GETSFOBJECT         0x00000008  // The callback is called to get some object
+eq SMC_SFEXEC              0x00000009  // The callback is called to execute an shell folder item
+eq SMC_SFSELECTITEM        0x0000000A  // The callback is called when an item is selected
+eq SMC_REFRESH             0x00000010  // Menus have completely refreshed. Reset your state.
+eq SMC_DEMOTE              0x00000011  // Demote an item
+eq SMC_PROMOTE             0x00000012  // Promote an item, wParam = SMINV_* flag
+eq SMC_DEFAULTICON         0x00000016  // Returns Default icon location in wParam, index in lParam
+eq SMC_NEWITEM             0x00000017  // Notifies item is not in the order stream.
+eq SMC_CHEVRONEXPAND       0x00000019  // Notifies of a expansion via the chevron
+eq SMC_DISPLAYCHEVRONTIP   0x0000002A  // S_OK display, S_FALSE not.
+eq SMC_SETSFOBJECT         0x0000002D  // Called to save the passed object
+eq SMC_SHCHANGENOTIFY      0x0000002E  // Called when a Change notify is received. lParam points to SMCSHCHANGENOTIFYSTRUCT
+eq SMC_CHEVRONGETTIP       0x0000002F  // Called to get the chevron tip text. wParam = Tip title, Lparam = TipText Both MAX_PATH
+eq SMC_SFDDRESTRICTED      0x00000030  // Called requesting if it's ok to drop. wParam = IDropTarget.
+ifver_ie @IE70
+{
+	eq SMC_SFEXEC_MIDDLE       0x00000031  // Same as SFEXEC, but the middle mouse button caused the exec.
+	eq SMC_GETAUTOEXPANDSTATE  0x00000041  // callback returns the default autoexpand state lParam = LPDWORD to recieve flags
+	eq SMC_AUTOEXPANDCHANGE    0x00000042  // Notify that the menu is expanding/contracting
+	eq SMC_GETCONTEXTMENUMODIFIER 0x00000043  // Used to add items to a context menu
+	eq SMC_GETBKCONTEXTMENU    0x00000044  // used to get a context menu to display when user right clicks on the background
+	eq SMC_OPEN                0x00000045  // allows client to overwrite open/explore verb action on an item
+
+	// Flags for return value from SMC_GETAUTOEXPANDSTATE and SMC_AUTOEXPANDCHANGE:
+	eq SMAE_EXPANDED           0x00000001  // The menu is or should start expanded
+	eq SMAE_CONTRACTED         0x00000002  // The menu is or should start contracted
+												// SMAE_EXPANDED and SMAE_CONTRACTED are mutually exclusive
+	eq SMAE_USER               0x00000004  // Indicates that the menu expansion/contraction is a reflection
+												// of user choice
+	eq SMAE_VALID              0x00000007
+}
+
+IU IShellMenuCallback
+{
+	iid 4CA300A1-9B8D-11d1-8B22-00C04FD918D0
+	cf CallbackSM psmd P.SMDATA uMsg UINT wParam WPARAM lParam LPARAM
+}
 
 // to be continued
 // uncompleted
+
+py
+{
+CLSID_DesktopWallpaper = CLSID("{C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD}")
+#class DesktopWallpaper(COMClass, IDesktopWallpaper):
+#    _clsid_ = CLSID_DesktopWallpaper
+CLSID_ShellDesktop = CLSID("{00021400-0000-0000-C000-000000000046}")
+class ShellDesktop(COMClass, IShellFolder2):
+    _clsid_ = CLSID_ShellDesktop
+CLSID_ShellFSFolder = CLSID("{F3364BA0-65B9-11CE-A9BA-00AA004AE837}")
+class ShellFSFolder(COMClass, IShellFolder2):
+    _clsid_ = CLSID_ShellFSFolder
+CLSID_NetworkPlaces = CLSID("{208D2C60-3AEA-1069-A2D7-08002B30309D}")
+class NetworkPlaces(COMClass, IShellFolder2):
+    _clsid_ = CLSID_NetworkPlaces
+CLSID_ShellLink = CLSID("{00021401-0000-0000-C000-000000000046}")
+class ShellLink(COMClass, IShellLinkW):
+    _clsid_ = CLSID_ShellLink
+CLSID_DriveSizeCategorizer = CLSID("{94357B53-CA29-4b78-83AE-E8FE7409134F}")
+class DriveSizeCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_DriveSizeCategorizer
+CLSID_DriveTypeCategorizer = CLSID("{B0A8F3CF-4333-4bab-8873-1CCB1CADA48B}")
+class DriveTypeCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_DriveTypeCategorizer
+CLSID_FreeSpaceCategorizer = CLSID("{B5607793-24AC-44c7-82E2-831726AA6CB7}")
+class FreeSpaceCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_FreeSpaceCategorizer
+CLSID_SizeCategorizer = CLSID("{55d7b852-f6d1-42f2-aa75-8728a1b2d264}")
+class SizeCategorizer(COMClass, ICategorizer):
+    _clsid_ = CLSID_SizeCategorizer
+CLSID_PropertiesUI = CLSID("{d912f8cf-0396-4915-884e-fb425d32943b}")
+class PropertiesUI(COMClass, IPropertyUI):
+    _clsid_ = CLSID_PropertiesUI
+CLSID_UserNotification = CLSID("{0010890e-8789-413c-adbc-48f5b511b3af}")
+class UserNotification(COMClass, IUserNotification):
+    _clsid_ = CLSID_UserNotification
+CLSID_TaskbarList = CLSID("{56FDF344-FD6D-11d0-958A-006097C9A090}")
+class TaskbarList(COMClass, ITaskbarList4):
+    _clsid_ = CLSID_TaskbarList
+CLSID_ShellItem = CLSID("{9ac9fbe1-e0a2-4ad6-b4ee-e212013ea917}")
+class ShellItem(COMClass, IShellItem2):
+    _clsid_ = CLSID_ShellItem
+CLSID_NamespaceWalker = CLSID("{72eb61e0-8672-4303-9175-f2e4c68b2e7c}")
+class NamespaceWalker(COMClass, INamespaceWalk):
+    _clsid_ = CLSID_NamespaceWalker
+CLSID_FileOperation = CLSID("{3ad05575-8857-4850-9277-11b85bdb8e09}")
+class FileOperation(COMClass, IFileOperation):
+    _clsid_ = CLSID_FileOperation
+CLSID_FileOpenDialog = CLSID("{DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7}")
+class FileOpenDialog(COMClass, IFileOpenDialog):
+    _clsid_ = CLSID_FileOpenDialog
+CLSID_FileSaveDialog = CLSID("{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}")
+class FileSaveDialog(COMClass, IFileSaveDialog):
+    _clsid_ = CLSID_FileSaveDialog
+CLSID_KnownFolderManager = CLSID("{4df0c730-df9d-4ae3-9153-aa6b82e9795a}")
+#class KnownFolderManager(COMClass, IKnownFolderManager):
+#    _clsid_ = CLSID_KnownFolderManager
+CLSID_SharingConfigurationManager = CLSID("{49F371E1-8C5C-4d9c-9A3B-54A6827F513C}")
+#class SharingConfigurationManager(COMClass, ISharingConfigurationManager):
+#    _clsid_ = CLSID_SharingConfigurationManager
+CLSID_NetworkConnections = CLSID("{7007ACC7-3202-11D1-AAD2-00805FC1270E}")
+class NetworkConnections(COMClass, IShellFolder2):
+    _clsid_ = CLSID_NetworkConnections
+CLSID_ScheduledTasks = CLSID("{D6277990-4C6A-11CF-8D87-00AA0060F5BF}")
+class ScheduledTasks(COMClass, IShellFolder2):
+    _clsid_ = CLSID_ScheduledTasks
+CLSID_ApplicationAssociationRegistration = CLSID("{591209c7-767b-42b2-9fba-44ee4615f2c7}")
+class ApplicationAssociationRegistration(COMClass, IApplicationAssociationRegistration):
+    _clsid_ = CLSID_ApplicationAssociationRegistration
+CLSID_SearchFolderItemFactory = CLSID("{14010e02-bbbd-41f0-88e3-eda371216584}")
+class SearchFolderItemFactory(COMClass, ISearchFolderItemFactory):
+    _clsid_ = CLSID_SearchFolderItemFactory
+CLSID_OpenControlPanel = CLSID("{06622D85-6856-4460-8DE1-A81921B41C4B}")
+#class OpenControlPanel(COMClass, IOpenControlPanel):
+#    _clsid_ = CLSID_OpenControlPanel
+CLSID_MailRecipient = CLSID("{9E56BE60-C50F-11CF-9A2C-00A0C90A90CE}")
+class MailRecipient(COMClass, IDropTarget):
+    _clsid_ = CLSID_MailRecipient
+CLSID_NetworkExplorerFolder = CLSID("{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}")
+class NetworkExplorerFolder(COMClass, IShellFolder2):
+    _clsid_ = CLSID_NetworkExplorerFolder
+CLSID_DestinationList = CLSID("{77f10cf0-3db5-4966-b520-b7c54fd35ed6}")
+#class DestinationList(COMClass, ICustomDestinationList):
+#    _clsid_ = CLSID_DestinationList
+CLSID_ApplicationDestinations = CLSID("{86c14003-4d6b-4ef3-a7b4-0506663b2e68}")
+#class ApplicationDestinations(COMClass, IApplicationDestinations):
+#    _clsid_ = CLSID_ApplicationDestinations
+CLSID_ApplicationDocumentLists = CLSID("{86bec222-30f2-47e0-9f25-60d11cd75c28}")
+#class ApplicationDocumentLists(COMClass, IApplicationDocumentLists):
+#    _clsid_ = CLSID_ApplicationDocumentLists
+CLSID_HomeGroup = CLSID("{DE77BA04-3C92-4d11-A1A5-42352A53E0E3}")
+#class HomeGroup(COMClass, IHomeGroup):
+#    _clsid_ = CLSID_HomeGroup
+CLSID_ShellLibrary = CLSID("{d9b3211d-e57f-4426-aaef-30a806add397}")
+#class ShellLibrary(COMClass, IShellLibrary):
+#    _clsid_ = CLSID_ShellLibrary
+CLSID_AppStartupLink = CLSID("{273eb5e7-88b0-4843-bfef-e2c81d43aae5}")
+class AppStartupLink(COMClass, IShellLinkW):
+    _clsid_ = CLSID_AppStartupLink
+CLSID_EnumerableObjectCollection = CLSID("{2d3468c1-36a7-43b6-ac24-d3f02fd9607a}")
+class EnumerableObjectCollection(COMClass, IEnumObjects):
+    _clsid_ = CLSID_EnumerableObjectCollection
+CLSID_FrameworkInputPane = CLSID("{D5120AA3-46BA-44C5-822D-CA8092C1FC72}")
+#class FrameworkInputPane(COMClass, IFrameworkInputPane):
+#    _clsid_ = CLSID_FrameworkInputPane
+CLSID_DefFolderMenu = CLSID("{c63382be-7933-48d0-9ac8-85fb46be2fdd}")
+#class DefFolderMenu(COMClass, IDefaultFolderMenuInitialize):
+#    _clsid_ = CLSID_DefFolderMenu
+CLSID_AppVisibility = CLSID("{7E5FE3D9-985F-4908-91F9-EE19F9FD1514}")
+#class AppVisibility(COMClass, IAppVisibility):
+#    _clsid_ = CLSID_AppVisibility
+CLSID_AppShellVerbHandler = CLSID("{4ED3A719-CEA8-4BD9-910D-E252F997AFC2}")
+class AppShellVerbHandler(COMClass, IExecuteCommand):
+    _clsid_ = CLSID_AppShellVerbHandler
+CLSID_ExecuteUnknown = CLSID("{e44e9428-bdbc-4987-a099-40dc8fd255e7}")
+class ExecuteUnknown(COMClass, IExecuteCommand):
+    _clsid_ = CLSID_ExecuteUnknown
+CLSID_PackageDebugSettings = CLSID("{B1AEC16F-2383-4852-B0E9-8F0B1DC66B4D}")
+#class PackageDebugSettings(COMClass, IPackageDebugSettings2):
+#    _clsid_ = CLSID_PackageDebugSettings
+CLSID_SuspensionDependencyManager = CLSID("{6B273FC5-61FD-4918-95A2-C3B5E9D7F581}")
+#class SuspensionDependencyManager(COMClass, ISuspensionDependencyManager):
+#    _clsid_ = CLSID_SuspensionDependencyManager
+CLSID_ApplicationActivationManager = CLSID("{45BA127D-10A8-46EA-8AB7-56EA9078943C}")
+#class ApplicationActivationManager(COMClass, IApplicationActivationManager):
+#    _clsid_ = CLSID_ApplicationActivationManager
+CLSID_ApplicationDesignModeSettings = CLSID("{958a6fb5-dcb2-4faf-aafd-7fb054ad1a3b}")
+#class ApplicationDesignModeSettings(COMClass, IApplicationDesignModeSettings2):
+#    _clsid_ = CLSID_ApplicationDesignModeSettings
+}

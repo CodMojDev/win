@@ -31,6 +31,7 @@ LPGPPATH = PVOID
 LPGPSTRINGFORMAT = PVOID
 LPGPBITMAP = PVOID
 LPGPIMAGEATTRIBUTES = PVOID
+LPGPPATHGRADIENT = PVOID
 
 GPSTATUS = DWORD
 
@@ -335,51 +336,51 @@ def GdipSetStringFormatFlags(format: int | LPGPSTRINGFORMAT, flags: int) -> int:
 def GdipGetStringFormatFlags(format: int | LPGPSTRINGFORMAT, flags: IPointer[INT]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, StringAlignment)
-def GdipSetStringFormatAlign(self, format: int | LPGPSTRINGFORMAT, align: int) -> int: ...
+def GdipSetStringFormatAlign(format: int | LPGPSTRINGFORMAT, align: int) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PTR(StringAlignment))
-def GdipGetStringFormatAlign(self, format: int | LPGPSTRINGFORMAT, align: IPointer[StringAlignment]) -> int: ...
+def GdipGetStringFormatAlign(format: int | LPGPSTRINGFORMAT, align: IPointer[StringAlignment]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, StringAlignment)
-def GdipSetStringFormatLineAlign(self, format: int | LPGPSTRINGFORMAT, align: int) -> int: ...
+def GdipSetStringFormatLineAlign(format: int | LPGPSTRINGFORMAT, align: int) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PTR(StringAlignment))
-def GdipGetStringFormatLineAlign(self, format: int | LPGPSTRINGFORMAT, align: IPointer[StringAlignment]) -> int: ...
+def GdipGetStringFormatLineAlign(format: int | LPGPSTRINGFORMAT, align: IPointer[StringAlignment]) -> int: ...
 
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, StringTrimming)
-def GdipSetStringFormatTrimming(self, format: int | LPGPSTRINGFORMAT, trimming: int) -> int: ...
+def GdipSetStringFormatTrimming(format: int | LPGPSTRINGFORMAT, trimming: int) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PTR(StringTrimming))
-def GdipGetStringFormatTrimming(self, format: int | LPGPSTRINGFORMAT, trimming: IPointer[StringTrimming]) -> int: ...
+def GdipGetStringFormatTrimming(format: int | LPGPSTRINGFORMAT, trimming: IPointer[StringTrimming]) -> int: ...
 
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, INT)
-def GdipSetStringFormatHotkeyPrefix(self, format: int | LPGPSTRINGFORMAT, hotkeyPrefix: int) -> int: ...
+def GdipSetStringFormatHotkeyPrefix(format: int | LPGPSTRINGFORMAT, hotkeyPrefix: int) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PTR(INT))
-def GdipGetStringFormatHotkeyPrefix(self, format: int | LPGPSTRINGFORMAT, hotkeyPrefix: IPointer[INT]) -> int: ...
+def GdipGetStringFormatHotkeyPrefix(format: int | LPGPSTRINGFORMAT, hotkeyPrefix: IPointer[INT]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, FLOAT, INT, PFLOAT)
-def GdipSetStringFormatTabStops(self, format: int | LPGPSTRINGFORMAT, firstTabOffset: float, count: int, tabStops: IPointer[FLOAT]) -> int: ...
+def GdipSetStringFormatTabStops(format: int | LPGPSTRINGFORMAT, firstTabOffset: float, count: int, tabStops: IPointer[FLOAT]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, INT, PFLOAT, PFLOAT)
-def GdipGetStringFormatTabStops(self, format: int | LPGPSTRINGFORMAT, count: int, firstTabOffset: IPointer[FLOAT], tabStops: IPointer[FLOAT]) -> int: ...
+def GdipGetStringFormatTabStops(format: int | LPGPSTRINGFORMAT, count: int, firstTabOffset: IPointer[FLOAT], tabStops: IPointer[FLOAT]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PINT)
-def GdipGetStringFormatTabStopCount(self, format: int | LPGPSTRINGFORMAT, count: IPointer[int]) -> int: ...
+def GdipGetStringFormatTabStopCount(format: int | LPGPSTRINGFORMAT, count: IPointer[int]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, LANGID, StringDigitSubstitute)
-def GdipSetStringFormatDigitSubstitution(self, format: int | LPGPSTRINGFORMAT, language: int, substitute: int) -> int: ...
+def GdipSetStringFormatDigitSubstitution(format: int | LPGPSTRINGFORMAT, language: int, substitute: int) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PTR(LANGID), PTR(StringDigitSubstitute))
-def GdipGetStringFormatDigitSubstitution(self, format: int | LPGPSTRINGFORMAT, language: IPointer[LANGID], substitute: IPointer[StringDigitSubstitute]) -> int: ...
+def GdipGetStringFormatDigitSubstitution(format: int | LPGPSTRINGFORMAT, language: IPointer[LANGID], substitute: IPointer[StringDigitSubstitute]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, PTR(INT))
-def GdipGetStringFormatMeasurableCharacterRangeCount(self, format: int | LPGPSTRINGFORMAT, count: IPointer[INT]) -> int: ...
+def GdipGetStringFormatMeasurableCharacterRangeCount(format: int | LPGPSTRINGFORMAT, count: IPointer[INT]) -> int: ...
 
 @gdiplus.foreign(GPSTATUS, LPGPSTRINGFORMAT, INT, PTR(CharacterRange))
-def GdipSetStringFormatMeasurableCharacterRanges(self, format: int | LPGPSTRINGFORMAT, rangeCount: int, ranges: IPointer[CharacterRange]) -> int: ...
+def GdipSetStringFormatMeasurableCharacterRanges(format: int | LPGPSTRINGFORMAT, rangeCount: int, ranges: IPointer[CharacterRange]) -> int: ...
 
 # Brush
 
@@ -493,6 +494,12 @@ def GdipDrawImageRect(graphics: LPGPGFX | int, image: LPGPIMAGE | int, x: float,
 @gdiplus.foreign(GPSTATUS, LPGPGFX, LPGPIMAGE, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, Unit, LPGPIMAGEATTRIBUTES, DrawImageAbort, PVOID)
 def GdipDrawImageRectRect(graphics: LPGPGFX | int, image: LPGPIMAGE | int, dstx: float, dsty: float, dstwidth: float, dstheight: float, srcx: float, srcy: float, srcwidth: float, srcheight: float, srcUnit: int, imageAttributes: LPGPIMAGEATTRIBUTES | int, callback: FARPROC, callbackData: WT_ADDRLIKE) -> int: ...
 
+@gdiplus.foreign(GPSTATUS, LPGPGFX, LPGPPEN, REAL, REAL, REAL, REAL)
+def GdipDrawEllipse(graphics: LPGPGFX | int, pen: LPGPPEN | int, x: float, y: float, width: float, height: float) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPGFX, LPGPBRUSH, REAL, REAL, REAL, REAL)
+def GdipFillEllipse(graphics: LPGPGFX | int, brush: LPGPBRUSH | int, x: float, y: float, width: float, height: float) -> int: ...
+
 # Image
 @gdiplus.foreign(GPSTATUS, LPSTREAM, PTR(LPGPIMAGE))
 def GdipLoadImageFromStream(stream: IPointer[IStream], image: IPointer[LPGPIMAGE]) -> int: ...
@@ -545,7 +552,124 @@ def GdipDrawRectangle(graphics: LPGPGFX | int, pen: LPGPPEN | int, x: float, y: 
 @gdiplus.foreign(GPSTATUS, LPGPGFX, LPWSTR, INT, LPGPFONT, PTR(RectF), LPGPSTRINGFORMAT, PTR(RectF), PINT, PINT)
 def GdipMeasureString(graphics: LPGPGFX | int, string: WT_LPWSTR, length: int, font: LPGPFONT | int, layoutRect: IPointer[RectF], stringFormat: LPGPSTRINGFORMAT | int, boundingBox: IPointer[RectF], codepointsFitted: IPointer[INT], linesFilled: IPointer[INT]) -> int: ...
 
+# PathGradientBrush
+
+@gdiplus.foreign(GPSTATUS, PTR(PointF), INT, WrapMode, PTR(LPGPPATHGRADIENT))
+def GdipCreatePathGradient(points: IPointer[PointF], count: int, wrapMode: int, polyGradient: IPointer[LPGPPATHGRADIENT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, PTR(POINT), INT, WrapMode, PTR(LPGPPATHGRADIENT))
+def GdipCreatePathGradientI(points: IPointer[POINT], count: int, wrapMode: int, polyGradient: IPointer[LPGPPATHGRADIENT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATH, PTR(LPGPPATHGRADIENT))
+def GdipCreatePathGradientFromPath(path: LPGPPATH | int, polyGradient: IPointer[LPGPPATHGRADIENT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(ARGB))
+def GdipGetPathGradientCenterColor(brush: LPGPPATHGRADIENT | int, colors: IPointer[ARGB]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, ARGB)
+def GdipSetPathGradientCenterColor(brush: LPGPPATHGRADIENT | int, colors: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(ARGB), PINT)
+def GdipGetPathGradientSurroundColorsWithCount(brush: LPGPPATHGRADIENT | int, color: IPointer[ARGB], count: IPointer[INT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(ARGB), PINT)
+def GdipSetPathGradientSurroundColorsWithCount(brush: LPGPPATHGRADIENT | int, color: IPointer[ARGB], count: IPointer[INT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, LPGPPATH)
+def GdipGetPathGradientPath(brush: LPGPPATHGRADIENT | int, path: LPGPPATH | int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, LPGPPATH)
+def GdipSetPathGradientPath(brush: LPGPPATHGRADIENT | int, path: LPGPPATH | int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(PointF))
+def GdipGetPathGradientCenterPoint(brush: LPGPPATHGRADIENT | int, points: IPointer[PointF]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(POINT))
+def GdipGetPathGradientCenterPointI(brush: LPGPPATHGRADIENT | int, points: IPointer[POINT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(PointF))
+def GdipSetPathGradientCenterPoint(brush: LPGPPATHGRADIENT | int, points: IPointer[PointF]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(POINT))
+def GdipSetPathGradientCenterPointI(brush: LPGPPATHGRADIENT | int, points: IPointer[POINT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(RectF))
+def GdipGetPathGradientRect(brush: LPGPPATHGRADIENT | int, rect: IPointer[RectF]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(RECT))
+def GdipGetPathGradientRectI(brush: LPGPPATHGRADIENT | int, rect: IPointer[RECT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PINT)
+def GdipGetPathGradientPointCount(brush: LPGPPATHGRADIENT | int, count: IPointer[INT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PINT)
+def GdipGetPathGradientSurroundColorCount(brush: LPGPPATHGRADIENT | int, count: IPointer[INT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, BOOL)
+def GdipSetPathGradientGammaCorrection(brush: LPGPPATHGRADIENT | int, useGammaCorrection: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(BOOL))
+def GdipGetPathGradientGammaCorrection(brush: LPGPPATHGRADIENT | int, useGammaCorrection: IPointer[BOOL]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PINT)
+def GdipGetPathGradientBlendCount(brush: LPGPPATHGRADIENT | int, count: IPointer[INT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(REAL), PTR(REAL), INT)
+def GdipGetPathGradientBlend(brush: LPGPPATHGRADIENT | int, blend: IPointer[REAL], positions: IPointer[REAL], count: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(REAL), PTR(REAL), INT)
+def GdipSetPathGradientBlend(brush: LPGPPATHGRADIENT | int, blend: IPointer[REAL], positions: IPointer[REAL], count: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PINT)
+def GdipGetPathGradientPresetBlendCount(brush: LPGPPATHGRADIENT | int, count: IPointer[INT]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(ARGB), PTR(REAL), INT)
+def GdipGetPathGradientPresetBlend(brush: LPGPPATHGRADIENT | int, blend: IPointer[ARGB], positions: IPointer[REAL], count: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(ARGB), PTR(REAL), INT)
+def GdipSetPathGradientPresetBlend(brush: LPGPPATHGRADIENT | int, blend: IPointer[ARGB], positions: IPointer[REAL], count: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, REAL, REAL)
+def GdipSetPathGradientSigmaBlend(brush: LPGPPATHGRADIENT | int, focus: float, scale: float) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, REAL, REAL)
+def GdipSetPathGradientLinearBlend(brush: LPGPPATHGRADIENT | int, focus: float, scale: float) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(WrapMode))
+def GdipGetPathGradientWrapMode(brush: LPGPPATHGRADIENT | int, wrapmode: IPointer[WrapMode]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, WrapMode)
+def GdipSetPathGradientWrapMode(brush: LPGPPATHGRADIENT | int, wrapmode: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, LPGPMATRIX)
+def GdipGetPathGradientTransform(brush: LPGPPATHGRADIENT | int, matrix: LPGPMATRIX | int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, LPGPMATRIX)
+def GdipSetPathGradientTransform(brush: LPGPPATHGRADIENT | int, matrix: LPGPMATRIX | int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT)
+def GdipResetPathGradientTransform(brush: LPGPPATHGRADIENT | int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, LPGPMATRIX, MatrixOrder)
+def GdipMultiplyPathGradientTransform(brush: LPGPPATHGRADIENT | int, matrix: LPGPMATRIX | int, order: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, REAL, REAL, MatrixOrder)
+def GdipTranslatePathGradientTransform(brush: LPGPPATHGRADIENT | int, dx: float, dy: float, order: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, REAL, REAL, MatrixOrder)
+def GdipScalePathGradientTransform(brush: LPGPPATHGRADIENT | int, sx: float, sy: float, order: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, REAL, MatrixOrder)
+def GdipRotatePathGradientTransform(brush: LPGPPATHGRADIENT | int, angle: float, order: int) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, PTR(REAL), PTR(REAL))
+def GdipGetPathGradientFocusScales(brush: LPGPPATHGRADIENT | int, xScale: IPointer[REAL], yScale: IPointer[REAL]) -> int: ...
+
+@gdiplus.foreign(GPSTATUS, LPGPPATHGRADIENT, REAL, REAL)
+def GdipSetPathGradientFocusScales(brush: LPGPPATHGRADIENT | int, xScale: float, yScale: float) -> int: ...
+
 # *****
+
 
 class GdipError(RuntimeError):
     GDIP_ERROR_MAP: dict[int, int] = {
@@ -715,6 +839,20 @@ class Gdiplus:
             if status != Ok:
                 raise GdipError(status)
             return bounds, codepoints.value, lines.value  
+        
+        def draw_ellipse(self, pen: 'Gdiplus.Pen', rect: RECT | RectF):
+            if isinstance(rect, RECT):
+                rect = Gdiplus.Rect_to_RectF(rect)
+            status = GdipDrawEllipse(self, pen, rect.X, rect.Y, rect.Width, rect.Height)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def fill_ellipse(self, brush: 'Gdiplus.Brush', rect: RECT | RectF):
+            if isinstance(rect, RECT):
+                rect = Gdiplus.Rect_to_RectF(rect)
+            status = GdipFillEllipse(self, brush, rect.X, rect.Y, rect.Width, rect.Height)
+            if status != Ok:
+                raise GdipError(status)
             
     class Font(Handle):
         """
@@ -1164,9 +1302,6 @@ class Gdiplus:
             if status != Ok:
                 raise GdipError(status)
         
-    class HatchBrush(Brush):
-        ...
-        
     class Image(Handle):
         @classmethod
         def from_stream(cls, stream: io.IOBase | IStream) -> Self:
@@ -1234,12 +1369,6 @@ class Gdiplus:
             if status != Ok:
                 raise GdipError(status)
             return self.__class__(bitmap.value)
-        
-    class Icon(Handle):
-        ...
-        
-    class Region(Handle):
-        ...
         
     class StringFormat(Handle):
         @classmethod
@@ -1404,3 +1533,322 @@ class Gdiplus:
             status = GdipSetImageAttributesColorMatrix(self, adjust, enable_flag, color.ref() if color else NULL, grayscale.ref() if grayscale else NULL, flags)
             if status != Ok:
                 raise GdipError(status)
+    
+    class PathGradientBrush(Brush):
+        """
+        The GDI+ path gradient brush.
+        """
+    
+        @classmethod
+        def create(cls, points: Sequence[PointF | tuple[float, float]], wrap_mode: int = WrapModeClamp) -> Self:
+            """
+            Create the GDI+ path gradient brush from an array of points and the wrap mode.
+            """
+            array = (PointF*len(points))()
+            for i, point in enumerate(points):
+                if isinstance(point, PointF):
+                    array[i] = point
+                else:
+                    array[i] = PointF(point[0], point[1])
+            gradient = LPGPPATHGRADIENT()
+            status = GdipCreatePathGradient(array, len(points), wrap_mode, byref(gradient))
+            if status != Ok:
+                raise GdipError(status)
+            return cls(gradient.value)
+        
+        @classmethod
+        def create_from_points_i(cls, points: Sequence[POINT | int], count: int, wrap_mode: int = WrapModeClamp) -> Self:
+            """
+            Create the GDI+ path gradient brush based on an array of integer points.
+            """
+            array = (POINT*len(points))()
+            for i, point in enumerate(points):
+                if isinstance(point, POINT):
+                    array[i] = point
+                else:
+                    array[i] = POINT(point[0], point[1])
+            gradient = LPGPPATHGRADIENT()
+            status = GdipCreatePathGradientI(array, count, wrap_mode, byref(gradient))
+            if status != Ok:
+                raise GdipError(status)
+            return cls(gradient.value)
+        
+        @classmethod
+        def from_path(cls, path: 'Gdiplus.GraphicsPath') -> Self:
+            """
+            Create the GDI+ path gradient brush based on a GraphicsPath object.
+            """
+            gradient = LPGPPATHGRADIENT()
+            status = GdipCreatePathGradientFromPath(path, byref(gradient))
+            if status != Ok:
+                raise GdipError(status)
+            return cls(gradient.value)
+        
+        @property
+        def center_color(self) -> Color.ARGB:
+            color = DWORD()
+            status = GdipGetPathGradientCenterColor(self, byref(color))
+            if status != Ok:
+                raise GdipError(status)
+            return Color.ARGB(color.value)
+        
+        @center_color.setter
+        def center_color(self, color: Color.IColor):
+            status = GdipSetPathGradientCenterColor(self, int(color.argb()))
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def surround_colors(self) -> list[Color.ARGB]:
+            count = self.surround_color_count
+            colors = (DWORD * count)()
+            count_ref = INT(count)
+            status = GdipGetPathGradientSurroundColorsWithCount(self, colors, byref(count_ref))
+            if status != Ok:
+                raise GdipError(status)
+            return [Color.ARGB(colors[i]) for i in range(count_ref.value)]
+        
+        @surround_colors.setter
+        def surround_colors(self, colors: Sequence[Color.IColor]):
+            count = len(colors)
+            arr = (DWORD * count)(*[int(c.argb()) for c in colors])
+            count_ref = INT(count)
+            status = GdipSetPathGradientSurroundColorsWithCount(self, arr, byref(count_ref))
+            if status != Ok:
+                raise GdipError(status)
+        
+        def get_path(self) -> 'Gdiplus.GraphicsPath':
+            path = LPGPPATH()
+            status = GdipGetPathGradientPath(self, byref(path))
+            if status != Ok:
+                raise GdipError(status)
+            return Gdiplus.GraphicsPath(path.value)
+        
+        def set_path(self, path: 'Gdiplus.GraphicsPath'):
+            status = GdipSetPathGradientPath(self, path)
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def center_point(self) -> PointF:
+            point = PointF()
+            status = GdipGetPathGradientCenterPoint(self, byref(point))
+            if status != Ok:
+                raise GdipError(status)
+            return point
+        
+        @center_point.setter
+        def center_point(self, point: PointF):
+            status = GdipSetPathGradientCenterPoint(self, byref(point))
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def center_point_i(self) -> POINT:
+            point = POINT()
+            status = GdipGetPathGradientCenterPointI(self, byref(point))
+            if status != Ok:
+                raise GdipError(status)
+            return point
+        
+        @center_point_i.setter
+        def center_point_i(self, point: POINT):
+            status = GdipSetPathGradientCenterPointI(self, byref(point))
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def rect(self) -> RectF:
+            rect = RectF()
+            status = GdipGetPathGradientRect(self, byref(rect))
+            if status != Ok:
+                raise GdipError(status)
+            return rect
+        
+        @property
+        def rect_i(self) -> Rect:
+            rect = Rect()
+            status = GdipGetPathGradientRectI(self, byref(rect))
+            if status != Ok:
+                raise GdipError(status)
+            return rect
+        
+        @property
+        def point_count(self) -> int:
+            count = INT()
+            status = GdipGetPathGradientPointCount(self, byref(count))
+            if status != Ok:
+                raise GdipError(status)
+            return count.value
+        
+        @property
+        def surround_color_count(self) -> int:
+            count = INT()
+            status = GdipGetPathGradientSurroundColorCount(self, byref(count))
+            if status != Ok:
+                raise GdipError(status)
+            return count.value
+        
+        @property
+        def gamma_correction(self) -> bool:
+            use_gamma = BOOL()
+            status = GdipGetPathGradientGammaCorrection(self, byref(use_gamma))
+            if status != Ok:
+                raise GdipError(status)
+            return bool(use_gamma.value)
+        
+        @gamma_correction.setter
+        def gamma_correction(self, use_gamma_correction: bool):
+            status = GdipSetPathGradientGammaCorrection(self, BOOL(use_gamma_correction))
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def blend_count(self) -> int:
+            count = INT()
+            status = GdipGetPathGradientBlendCount(self, byref(count))
+            if status != Ok:
+                raise GdipError(status)
+            return count.value
+        
+        def get_blend(self, count: int) -> tuple[list[float], list[float]]:
+            blend = (REAL * count)()
+            positions = (REAL * count)()
+            status = GdipGetPathGradientBlend(self, blend, positions, count)
+            if status != Ok:
+                raise GdipError(status)
+            return [blend[i] for i in range(count)], [positions[i] for i in range(count)]
+        
+        def set_blend(self, blend: Sequence[float], positions: Sequence[float], count: int):
+            blend_arr = (REAL * len(blend))(*blend)
+            positions_arr = (REAL * len(positions))(*positions)
+            status = GdipSetPathGradientBlend(self, blend_arr, positions_arr, count)
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def preset_blend_count(self) -> int:
+            count = INT()
+            status = GdipGetPathGradientPresetBlendCount(self, byref(count))
+            if status != Ok:
+                raise GdipError(status)
+            return count.value
+        
+        def get_preset_blend(self, count: int) -> tuple[list[Color.ARGB], list[float]]:
+            blend = (DWORD * count)()
+            positions = (REAL * count)()
+            status = GdipGetPathGradientPresetBlend(self, blend, positions, count)
+            if status != Ok:
+                raise GdipError(status)
+            return [Color.ARGB(blend[i]) for i in range(count)], [positions[i] for i in range(count)]
+        
+        def set_preset_blend(self, preset_colors: Sequence[Color.IColor], positions: Sequence[float], count: int):
+            blend_arr = (DWORD * len(preset_colors))(*[int(c.argb()) for c in preset_colors])
+            positions_arr = (REAL * len(positions))(*positions)
+            status = GdipSetPathGradientPresetBlend(self, blend_arr, positions_arr, count)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def set_blend_bell_shape(self, focus: float, scale: float = 1.0):
+            status = GdipSetPathGradientSigmaBlend(self, focus, scale)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def set_blend_triangular_shape(self, focus: float, scale: float = 1.0):
+            status = GdipSetPathGradientLinearBlend(self, focus, scale)
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def wrap_mode(self) -> int:
+            wrapmode = WrapMode()
+            status = GdipGetPathGradientWrapMode(self, byref(wrapmode))
+            if status != Ok:
+                raise GdipError(status)
+            return wrapmode.value
+        
+        @wrap_mode.setter
+        def wrap_mode(self, wrap_mode: int):
+            status = GdipSetPathGradientWrapMode(self, wrap_mode)
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def transform(self) -> list[tuple[float, float, float, float, float]]:
+            matrix = LPGPMATRIX()
+            status = GdipGetPathGradientTransform(self, byref(matrix))
+            if status != Ok:
+                raise GdipError(status)
+            return [tuple(a) for a in ColorMatrix.from_address(matrix.value).m]
+        
+        @transform.setter
+        def transform(self, matrix: ColorMatrix | Iterable[float] | Iterable[Iterable[float]]):
+            if not isinstance(matrix, ColorMatrix):
+                l = []
+                def recursive(u):
+                    try:
+                        for x in u:
+                            recursive(x)
+                    except:
+                        l.append(u)
+                recursive(matrix)
+                if len(l) != 5*5:
+                    raise ValueError('Invalid matrix')
+                matrix_mem = (FLOAT*(5*5))(*l)
+                matrix = i_cast(matrix_mem, PTR(ColorMatrix)).contents
+            status = GdipSetPathGradientTransform(self, matrix)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def reset_transform(self):
+            status = GdipResetPathGradientTransform(self)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def multiply_transform(self, matrix: 'Gdiplus.Matrix', order: int = MatrixOrderPrepend):
+            status = GdipMultiplyPathGradientTransform(self, matrix, order)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def translate_transform(self, dx: float, dy: float, order: int = MatrixOrderPrepend):
+            status = GdipTranslatePathGradientTransform(self, dx, dy, order)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def scale_transform(self, sx: float, sy: float, order: int = MatrixOrderPrepend):
+            status = GdipScalePathGradientTransform(self, sx, sy, order)
+            if status != Ok:
+                raise GdipError(status)
+        
+        def rotate_transform(self, angle: float, order: int = MatrixOrderPrepend):
+            status = GdipRotatePathGradientTransform(self, angle, order)
+            if status != Ok:
+                raise GdipError(status)
+        
+        @property
+        def focus_scales(self) -> tuple[float, float]:
+            x_scale = REAL()
+            y_scale = REAL()
+            status = GdipGetPathGradientFocusScales(self, byref(x_scale), byref(y_scale))
+            if status != Ok:
+                raise GdipError(status)
+            return x_scale.value, y_scale.value
+        
+        @focus_scales.setter
+        def focus_scales(self, scales: tuple[float, float]):
+            x_scale, y_scale = scales
+            status = GdipSetPathGradientFocusScales(self, x_scale, y_scale)
+            if status != Ok:
+                raise GdipError(status)
+    
+    class HatchBrush(Brush):
+        ...
+        
+    class Icon(Handle):
+        ...
+        
+    class Region(Handle):
+        ...
+        
+    class GraphicsPath(Handle):
+        ...
