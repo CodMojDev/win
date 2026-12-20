@@ -148,9 +148,12 @@ class SingleEvent:
         """
         return self._callback is None
 
+    def subscribed(self, callback: Callable) -> bool:
+        return self._callback == callback
+
 class CompositeSingleEvent:
     """
-    Event with single callback subscriber.
+    Composite event with single callback subscriber.
     """
     _callbacks: list[Callable]
     _blocked: bool

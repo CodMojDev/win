@@ -1,4 +1,5 @@
 from win.com.shellcoreinterfacedef import *
+from win.com.comtl.baseface import *
 
 class ShellItem:
     """
@@ -6,19 +7,19 @@ class ShellItem:
     """
     item: IShellItem
     
-    def __init__(self, item: IShellItem):
-        self.item = item
-        self.item.AddRef()
+    def __init__(self, item: IShellItem | IPointer[IShellItem]):
+        self.item = TlHoldInterfaceEx(item, False)
+        TlAddRefGuardMultiEx(self, self.item)
     
     @property
-    def parent(self) -> TUnion['ShellItem', None]:
+    def parent(self) -> TUnion[Self, None]:
         psi = IShellItem.NULL()
         hr = self.item.GetParent(byref(psi))
         if FAILED(hr):
             return None
         return ShellItem(psi.contents)
     
-    def name(self, sigdn: int) -> str:
+    def name(self, sigdn: int = SIGDN_NORMALDISPLAY) -> str:
         """
         Get the Display Name.
         """
@@ -39,6 +40,21 @@ class ShellItem:
         if FAILED(hr):
             raise COMError(hr)
         return attributes.value
+        
+    @classmethod
+    def from_array(cls, array: IShellItemArray | IPointer[IShellItemArray]) -> list[Self]:
+        array = TlGetInterface(array)
+        enumerator = IEnumShellItems.NULL()
+        hr = array.EnumItems(byref(enumerator))
+        if FAILED(hr):
+            raise COMError(hr)
+        iterator = TL_ITERATOR[IPointer[IShellItem]](enumerator)
+        return [ShellItem(item) for item in iterator]
     
-    def __del__(self):
-        self.item.Release()
+    @classmethod
+    def from_dataobject(cls, dataobject: IDataObject | IPointer[IDataObject]) -> list[Self]:
+        array = IShellItemArray.NULL()
+        hr = SHCreateShellItemArrayFromDataObject(TlGetInterfacePtr(dataobject), IShellItemArray.iid(), byref(array))
+        if FAILED(hr):
+            raise COMError(hr)
+        return cls.from_array(array)

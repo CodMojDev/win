@@ -127,8 +127,7 @@ class MemoryIO(io.IOBase):
                     data_length = remaining
             data = data[:data_length]
         
-        buffer = create_string_buffer(data)
-        memmove(self.memory_address + self.memory_position, buffer, data_length)
+        memmove(self.memory_address + self.memory_position, data, data_length)
         self.memory_position += data_length
         
         return data_length

@@ -424,13 +424,20 @@ def TlAddRefGuardMultiCheckableEx(holder: Any, itf: IT) -> bool:
     i_setattr(holder, f'_tl_ref_guard_{itf.addressof()}', _TL_REF_GUARD(itf))
     return True
 
-def TlHoldInterface(itf: IT):
+def TlHoldInterface(itf: IT) -> IT:
     """
     Add ref to interface and add ref-guard to interface.
     """
+    return TlHoldInterfaceEx(itf, ref_guard)
+
+def TlHoldInterfaceEx(itf: IT, ref_guard: bool = True) -> IT:
+    """
+    Add ref to interface and add optionally ref-guard to interface.
+    """
     itf = TlGetInterface(itf)
     itf.AddRef()
-    TlAddRefGuard(itf)
+    if ref_guard:
+        TlAddRefGuard(itf)
     
     return itf
 

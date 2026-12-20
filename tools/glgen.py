@@ -186,13 +186,13 @@ def gen_command(p: SAXOpenGLSpecParser, file: io.TextIOWrapper, command: OpenGLC
         ty = ty.strip()
         py = gen_argument_py(ty, False)
         arguments.append((gen_argument(ty), py, name))
-    file.write(f'    @{decorator}({ret}, ')
+    file.write(f'@{decorator}({ret}, ')
     for i, (ty, *_) in enumerate(arguments):
         if i != len(arguments)-1:
             ty += ', '
         file.write(ty)
     file.write(')\n')
-    file.write(f'    def {command.name}(')
+    file.write(f'def {command.name}(')
     for i, (_, ty, name) in enumerate(arguments):
         text = f'{name}: {ty}'
         if i != len(arguments)-1:
@@ -246,13 +246,12 @@ def gen_versions(p: SAXOpenGLSpecParser, v: list[str], d: str):
                            'GLhalfNV = USHORT\n'
                            'GLvdpauSurfaceNV = GLintptr\n'
                            'GLVULKANPROCNV = APIENTRY(VOID)\n\n')
-                file.write(f'class {version.replace("_", "").replace(".", "").upper()}:\n')
-                file.write('    #\n    # Enum definitions\n    #\n\n')
+                file.write('#\n# Enum definitions\n#\n\n')
                 for ty, name in feature.requires:
                     if ty == 'enum':
-                        file.write(f'    {name} = {p.enums[name]}\n')
+                        file.write(f'{name} = {p.enums[name]}\n')
                 file.write('\n')
-                file.write('    #\n    # Function/Command definitions\n    #\n\n')
+                file.write('#\n# Function/Command definitions\n#\n\n')
                 for ty, name in feature.requires:
                     if ty == 'command':
                         gen_command(p, file, p.commands[name])

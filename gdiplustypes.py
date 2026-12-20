@@ -367,7 +367,7 @@ if cpreproc.pragma_once("_GDIPLUSTYPES_H"):
     # Represents a rectangle in a 2D coordinate system (integer coordinates)
     #--------------------------------------------------------------------------
     
-    class Rect(CStructure):
+    class _Rect(CStructure):
         _fields_ = [
             ('X', INT),
             ('Y', INT),

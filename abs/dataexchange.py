@@ -9,6 +9,7 @@ from win.com.oleidl import *
 # WinAbs imports
 from .core.io import *
 from .core.handle import *
+from .core.shell import *
 
 # Windows Shell API
 from win.shellapi import DragQueryFileW
@@ -18,6 +19,8 @@ DV_E_TYMED = HRESULT(0x80040069).value
 DV_E_DVASPECT = HRESULT(0x8004016B).value
 DV_E_FORMATETC = HRESULT(0x80040064).value
 STG_E_MEDIUMFULL = HRESULT(0x80030070).value
+
+provider = WET_PROVIDER('WinAbs-DataExchange')
 
 class FormatEtc(FORMATETC):
     # preinstalled formats dictionary
@@ -81,6 +84,7 @@ class DataObject(IDataObject):
     """
         
     class FormatEtcEnumerator(ValueEnumerator):
+        _com_map_ = [(IEnumFORMATETC, IEnumFORMATETC.virtual_table)]
         _interface_ = IEnumFORMATETC
         _type_ = FORMATETC
     
@@ -91,37 +95,44 @@ class DataObject(IDataObject):
         
         # save the previous TYMED, starting from TYMED_HGLOBAL
         tymed = format_etc.tymed
-        format_etc.tymed = TYMED_HGLOBAL
-        
-        # optimization for holding pointer to FORMATETC
-        pformatetc = format_etc.ref()
-        
-        # test the FORMATETC
-        hr = self.QueryGetData(pformatetc)
-        
-        if FAILED(hr): # HRESULT is failed
-            if hr == DV_E_TYMED: # invalid TYMED
-                # now try TYMED_ISTREAM
-                format_etc.tymed = TYMED_ISTREAM
-                hr = self.QueryGetData(pformatetc)
-                
-                if FAILED(hr):
-                    if hr == DV_E_TYMED: # invalid TYMED
-                        # now try TYMED_FILE
-                        format_etc.tymed = TYMED_FILE
-                        hr = self.QueryGetData(pformatetc)
-                        
-                        if FAILED(hr):
-                            if hr == DV_E_TYMED: # invalid TYMED
-                                # now try TYMED_GDI
-                                format_etc.tymed = TYMED_GDI
-                                hr = self.QueryGetData(pformatetc)
-                                if FAILED(hr): raise COMError(hr) # last TYMED failed, throw COM exception
-                            else: # other HRESULT
-                                raise COMError(hr)
-                    else: # other HRESULT
-                        raise COMError(hr)
-            else: # other HRESULT
+        if tymed == TYMED_NULL: # auto-get
+            format_etc.tymed = TYMED_HGLOBAL
+            
+            # optimization for holding pointer to FORMATETC
+            pformatetc = format_etc.ref()
+            
+            # test the FORMATETC
+            hr = self.QueryGetData(pformatetc)
+            
+            if FAILED(hr): # HRESULT is failed
+                if hr == DV_E_TYMED: # invalid TYMED
+                    # now try TYMED_ISTREAM
+                    format_etc.tymed = TYMED_ISTREAM
+                    hr = self.QueryGetData(pformatetc)
+                    
+                    if FAILED(hr):
+                        if hr == DV_E_TYMED: # invalid TYMED
+                            # now try TYMED_FILE
+                            format_etc.tymed = TYMED_FILE
+                            hr = self.QueryGetData(pformatetc)
+                            
+                            if FAILED(hr):
+                                if hr == DV_E_TYMED: # invalid TYMED
+                                    # now try TYMED_GDI
+                                    format_etc.tymed = TYMED_GDI
+                                    hr = self.QueryGetData(pformatetc)
+                                    if FAILED(hr): raise COMError(hr) # last TYMED failed, throw COM exception
+                                else: # other HRESULT
+                                    raise COMError(hr)
+                        else: # other HRESULT
+                            raise COMError(hr)
+                else: # other HRESULT
+                    raise COMError(hr)
+        else:
+            # test the FORMATETC
+            hr = self.QueryGetData(pformatetc)
+            
+            if FAILED(hr): # HRESULT is failed
                 raise COMError(hr)
         
         # initialize STGMEDIUM by our TYMED
@@ -168,56 +179,89 @@ class DataObject(IDataObject):
     
     def EnumFormatEtc_Impl(self, dwDirection: int, ppenumFormatEtc: IDoublePtr[IEnumFORMATETC]) -> int: 
         if not ppenumFormatEtc:
+            self.dbg_trace(provider, 'ppenumFormatEtc == NULL E_POINTER')
             return E_POINTER
         if dwDirection == DATADIR_GET:
             enumerator = self.FormatEtcEnumerator(self.get_formats())
             TlWritePointerToPpv(ppenumFormatEtc, enumerator.ref())
         else:
+            self.dbg_trace(provider, 'dwDirection!=DATADIR_GET E_INVALIDARG')
             return E_INVALIDARG
+        self.dbg_trace(provider, 'S_OK')
         return S_OK
     
     def GetCanonicalFormatEtc_Impl(self, pformatetcIn: IPointer[FORMATETC], pformatetcOut: IPointer[FORMATETC]) -> int: 
-        if not pformatetcOut: return E_POINTER
+        if not pformatetcOut: 
+            self.dbg_trace(provider, 'pformatetcOut==NULL E_POINTER')
+            return E_POINTER
         pformatetcOut.contents.ptd = NULL
+        self.dbg_trace(provider, 'pformatetc->ptd=NULL E_NOTIMPL')
         return E_NOTIMPL
     
     def DAdvise_Impl(self, pformatetc: IPointer[FORMATETC], advf: int, pAdvSink: IPointer[IAdviseSink], pdwConnection: PDWORD) -> int: 
-        if not pdwConnection: return E_POINTER
+        if not pdwConnection: 
+            self.dbg_trace(provider, 'pdwConnection==NULL E_POINTER')
+            return E_POINTER
         pdwConnection.contents.value = 0
+        self.dbg_trace(provider, '*pdwConnection=0 E_NOTIMPL')
         return E_NOTIMPL
 
     def DUnadvise_Impl(self, dwConnection: int) -> int: 
+        self.dbg_trace(provider, 'E_NOTIMPL')
         return E_NOTIMPL
 
     def EnumDAdvise_Impl(self, ppenumAdvise: IDoublePtr[IEnumSTATDATA]) -> int: 
-        if not ppenumAdvise: return E_POINTER
+        if not ppenumAdvise: 
+            self.dbg_trace(provider, 'ppenumAdvise==NULL E_POINTER')
+            return E_POINTER
         TlWritePvToPpv(ppenumAdvise, 0)
+        self.dbg_trace(provider, '*ppenumAdvise=NULL E_NOTIMPL')
         return E_NOTIMPL
     
     def SetData_Impl(self, pformatetc: IPointer[FORMATETC], pmedium: IPointer[STGMEDIUM], fRelease: int) -> int: 
-        if not pformatetc: return E_POINTER
-        if not pmedium: return E_POINTER
-        return self.on_set_data(i_cast_value(pformatetc, FormatEtc), pmedium.contents, fRelease != 0)
+        if not pformatetc:
+            self.dbg_trace(provider, 'pformatetc==NULL E_POINTER')
+            return E_POINTER
+        if not pmedium:
+            self.dbg_trace(provider, 'pmedium==NULL E_POINTER')
+            return E_POINTER
+        result = self.on_set_data(i_cast_value(pformatetc, FormatEtc), pmedium.contents, fRelease != 0)
+        self.dbg_trace(provider, f'HR {hex(result & MAXDWORD)}')
+        return result
     
     def QueryGetData_Impl(self, pformatetc: IPointer[FORMATETC]) -> int: 
-        if not pformatetc: return E_POINTER
+        if not pformatetc:
+            self.dbg_trace(provider, 'pformatetc==NULL E_POINTER')
+            return E_POINTER
         format_etc_in = pformatetc.contents
         for format_etc in self.get_formats():
             if hash(format_etc) == hash(format_etc_in):
+                self.dbg_trace(provider, 'S_OK')
                 return S_OK
+        self.dbg_trace(provider, 'DV_E_FORMATETC')
         return DV_E_FORMATETC
     
     def GetData_Impl(self, pformatetcIn: IPointer[FORMATETC], pmedium: IPointer[STGMEDIUM]) -> int:
-        if not pmedium: return E_POINTER
+        if not pmedium:
+            self.dbg_trace(provider, 'pmedium==NULL E_POINTER')
+            return E_POINTER
         hr = self.QueryGetData_Impl(pformatetcIn)
-        if hr != S_OK: return hr
-        return self.on_get_data(i_cast_value(pformatetcIn, FormatEtc), pmedium.contents, False)
+        if hr != S_OK:
+            return hr
+        result = self.on_get_data(i_cast_value(pformatetcIn, FormatEtc), pmedium.contents, False)
+        self.dbg_trace(provider, f'HR {hex(result & MAXDWORD)}')
+        return result
 
     def GetDataHere_Impl(self, pformatetc: IPointer[FORMATETC], pmedium: IPointer[STGMEDIUM]) -> int: 
-        if not pmedium: return E_POINTER
+        if not pmedium: 
+            self.dbg_trace(provider, 'pmedium==NULL E_POINTER')
+            return E_POINTER
         hr = self.QueryGetData_Impl(pformatetc)
-        if hr != S_OK: return hr
-        return self.on_get_data(i_cast_value(pformatetc, FormatEtc), pmedium.contents, True)
+        if hr != S_OK:
+            return hr
+        result = self.on_get_data(i_cast_value(pformatetc, FormatEtc), pmedium.contents, True)
+        self.dbg_trace(provider, f'HR {hex(result & MAXDWORD)}')
+        return result
     
     def get_formats(self) -> list[FormatEtc]:
         return []
@@ -258,6 +302,14 @@ class DataObject(IDataObject):
                 DragQueryFileW(memory.handle, i, path, length + 1)
                 paths.append(path.value)
         return paths
+    
+    @property
+    def shell_item(self) -> ShellItem:
+        return ShellItem.from_dataobject(self)[0]
+    
+    @property
+    def shell_items(self) -> list[ShellItem]:
+        return ShellItem.from_dataobject(self)
 
 @kernel32.foreign(UINT)
 def GetOEMCP() -> int: ...
@@ -273,7 +325,7 @@ class COMDataObjectForText(DataObject):
         self.setup()
         
     def on_get_data(self, format_etc: FormatEtc, medium: STGMEDIUM, direct: bool) -> int:
-        if format_etc.tymed != TYMED_HGLOBAL:
+        if not (format_etc.tymed & TYMED_HGLOBAL):
             return DV_E_TYMED
         
         medium.tymed = TYMED_HGLOBAL

@@ -263,7 +263,6 @@ class DarkModeWindow(Window):
     def _GetSysColor(cls, index: int):
         if not cls._DARK_MODE_ENABLED:
             return cls._internal_original_GetSysColor(index)
-        print(index)
         if index == COLOR_SCROLLBAR:
             result = int(Color.BGR.string('#4D4D4D'))
         elif index == COLOR_BACKGROUND:

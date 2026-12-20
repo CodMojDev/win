@@ -6,7 +6,7 @@
 # CLSIDs.
 ##################
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterable
 
 from .. import defbase as defb
 
@@ -23,6 +23,10 @@ class GUID(CStructure):
     Data2: int
     Data3: int
     Data4: IArray[int]
+    
+    def __init__(self, Data1: int = 0, Data2: int = 0, Data3: int = 0, Data4: IArray[int] | Iterable[int] = [0,0,0,0,0,0,0,0]):
+        Data4 = (BYTE*8)(*Data4)
+        super().__init__(Data1, Data2, Data3, Data4)
     
     @classmethod
     def new(cls):
@@ -95,14 +99,20 @@ class CLSID(GUID):
     Class identifier structure.
     """
     
+    
     @overload
     def __init__(self, clsid: str): ...
     
     @overload
     def __init__(self, progID: str): ...
     
-    def __init__(self, value: str = None):
+    @overload
+    def __init__(self): ...
+    
+    def __init__(self, value: str | None = None):
         if value is not None:
+            if value.count('-') == 4 and len(value) == 36 and all(c in ['0123456789abcdefABCDEF-'] for c in value):
+                value = '{' + value +'}'
             if value.startswith('{'):
                 hr = CLSIDFromString(value, self.ref())
             else:
@@ -198,8 +208,10 @@ class IID(GUID):
     Interface identifier structure.
     """
     
-    def __init__(self, iid: str = None):
+    def __init__(self, iid: str | None = None):
         if iid is not None:
+            if iid.count('-') == 4 and len(iid) == 36 and all(c in ['0123456789abcdefABCDEF-'] for c in iid):
+                iid = '{' + iid +'}'
             hr = IIDFromString(iid, self.ref())
             if FAILED(hr): raise COMError(hr)
     

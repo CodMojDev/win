@@ -10,7 +10,7 @@ abstraction helpers.
 from typing import (Callable, Any, List, 
                     Union as TUnion, Generic, TypeVar, 
                     Type, Dict, Optional, ClassVar,
-                    Protocol, overload, TYPE_CHECKING)
+                    Protocol, overload, TYPE_CHECKING, Iterator)
 from functools import wraps
 
 import typing as defb_t
@@ -778,21 +778,18 @@ def unraisablehook_remove(entry: type[IUnraisableHook]):
     """
     _defb_state._unraisablehook_entries.remove(entry)
     
-from ctypes import Structure, byref, POINTER as _POINTER, pointer, c_int, c_void_p, c_size_t
+from ctypes import Structure, byref, POINTER as _POINTER, pointer, c_int, c_void_p, c_size_t, CDLL
 from _ctypes import CFuncPtr
         
 from typing import Tuple, Mapping
 from typing import TypeAlias
 
-if TYPE_CHECKING:
-    import _typeshed
-
 class ICData(IInterface):
     _b_base_: int
     _b_needsfree_: bool
     _objects: Mapping[Any, int] | None
-    def __buffer__(self, flags: int, /) -> memoryview: ...
-    def __ctypes_from_outparam__(self, /) -> Self: ...
+    def __buffer__(self, flags: int) -> memoryview: ...
+    def __ctypes_from_outparam__(self) -> Self: ...
 
 class IArray(ICData, Generic[WT]):
     """
@@ -806,7 +803,45 @@ class IArray(ICData, Generic[WT]):
     @interface_abstract_method
     def __setitem__(self, index: int, value: WT) -> WT: ...
     
-class IArrayFixedSize(IInterface, Generic[WT, WT2]):
+    @interface_abstract_method
+    def __iter__(self) -> Iterator[WT]: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def __new__(cls, *args: WT, **kwargs: WT) -> 'IArray[WT]': ...
+    
+    @classmethod
+    @interface_abstract_method
+    def __mul__(cls: type[WT], value: int) -> type['IArray[WT]']: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def __rmul__(cls: type[WT], value: int) -> type['IArray[WT]']: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def from_address(cls: type[Self], value: int) -> Self: ...
+    
+    if TYPE_CHECKING:
+        from _typeshed import WriteableBuffer, ReadableBuffer
+        
+        @classmethod
+        @interface_abstract_method
+        def from_buffer(cls: type[Self], obj: WriteableBuffer, offset: int = 0) -> Self: ...
+        
+        @classmethod
+        @interface_abstract_method
+        def from_buffer_copy(cls: type[Self], buffer: ReadableBuffer, offset: int = 0) -> Self: ...
+        
+    @classmethod
+    @interface_abstract_method
+    def from_param(cls: type[Self], value: Any) -> Self | CArgObject: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def in_dll(cls: type[Self], dll: CDLL, name: str) -> Self: ...
+    
+class IArrayFixedSize(ICData, Generic[WT, WT2]):
     """
     Type-safe interface over 
     ctypes array by fixed size 
@@ -818,6 +853,44 @@ class IArrayFixedSize(IInterface, Generic[WT, WT2]):
     
     @interface_abstract_method
     def __setitem__(self, index: int, value: WT) -> WT: ...
+    
+    @interface_abstract_method
+    def __iter__(self) -> Iterator[WT]: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def __new__(cls, *args: WT, **kwargs: WT) -> 'IArray[WT]': ...
+    
+    @classmethod
+    @interface_abstract_method
+    def __mul__(cls: type[WT], value: int) -> type['IArray[WT]']: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def __rmul__(cls: type[WT], value: int) -> type['IArray[WT]']: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def from_address(cls: type[Self], value: int) -> Self: ...
+    
+    if TYPE_CHECKING:
+        from _typeshed import WriteableBuffer, ReadableBuffer
+        
+        @classmethod
+        @interface_abstract_method
+        def from_buffer(cls: type[Self], obj: WriteableBuffer, offset: int = 0) -> Self: ...
+        
+        @classmethod
+        @interface_abstract_method
+        def from_buffer_copy(cls: type[Self], buffer: ReadableBuffer, offset: int = 0) -> Self: ...
+        
+    @classmethod
+    @interface_abstract_method
+    def from_param(cls: type[Self], value: Any) -> Self | CArgObject: ...
+    
+    @classmethod
+    @interface_abstract_method
+    def in_dll(cls: type[Self], dll: CDLL, name: str) -> Self: ...
 
 class IPointer(IArray[WT]):
     """
@@ -826,6 +899,10 @@ class IPointer(IArray[WT]):
     """
     
     contents: WT
+    
+    @classmethod
+    @interface_abstract_method
+    def set_type(cls, type: WTCT) -> None: ...
 
 IDoublePtr: TypeAlias = IPointer[IPointer[WT]]
     
@@ -2144,7 +2221,14 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .defbase_allocator import IAllocator
 
-class CStructure(Structure):
+if TYPE_CHECKING:
+    class _CStructure_meta(PyCStructType):
+        def __mul__(cls: type[WT], value: int) -> type[IArray[WT]]: ...
+        def __rmul__(cls: type[WT], value: int) -> type[IArray[WT]]: ...
+else:
+    _CStructure_meta = type(Structure)
+
+class CStructure(Structure, metaclass=_CStructure_meta):
     """
     Enhanced structure type builded over
     ctypes.Structure class.

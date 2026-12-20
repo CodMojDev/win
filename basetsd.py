@@ -18,46 +18,116 @@ Revision History:
 
 from . import cpreproc
 
-from ctypes import pointer as _pointer
+from ctypes import (pointer as _pointer, 
+                    create_string_buffer as _create_string_buffer, 
+                    create_unicode_buffer as _create_unicode_buffer)
 
 from ctypes import *
 from .defbase import *
+from typing import TYPE_CHECKING, Self, Generic
+from .defbase import ICData, CArgObject
 
 #
 # type definitions for independence from ctypes.wintypes
 #
 
-BYTE = c_ubyte
-WORD = c_ushort
-DWORD = c_ulong
-CHAR = c_char
-WCHAR = c_wchar
-UINT = c_uint
-INT = c_int
-DOUBLE = c_double
-FLOAT = c_float
-BOOLEAN = BYTE
-BOOL = c_long
-ULONG = c_ulong
-LONG = c_long
-USHORT = c_ushort
-SHORT = c_short
-LARGE_INTEGER = c_longlong
-ULARGE_INTEGER = c_ulonglong
-LPCVOID = LPVOID = c_void_p
-if sizeof(c_void_p) == 4:
-    WPARAM = c_ulong
-    LPARAM = c_long
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer, WriteableBuffer
+    
+    class ISimpleCData_meta(type(ICData)):
+        def from_address(cls: type[Self], value: int) -> Self: ...
+        def from_buffer(cls: type[Self], obj: WriteableBuffer, offset: int = 0) -> Self: ...
+        def from_buffer_copy(cls: type[Self], buffer: ReadableBuffer, offset: int = 0) -> Self: ...
+        def from_param(cls: type[Self], value: Any) -> Self | CArgObject: ...
+        def in_dll(cls: type[Self], dll: CDLL, name: str) -> Self: ...
+        
+        def __mul__(cls: type[WT], value: int) -> type[IArray[WT]]: ...
+        def __rmul__(cls: type[WT], value: int) -> type[IArray[WT]]: ...
+    
+    class ISimpleCData(ICData, Generic[WT], metaclass=ISimpleCData_meta):
+        value: WT
+        
+        def __init__(self, value: WT = ...) -> None: ...
+        def __ctypes_from_outparam__(self, /) -> WT: ...
+    
+    class IIntCData_meta(type(ISimpleCData)):
+        def __mul__(cls, value: int) -> type[IArray[int]]: ...
+        def __rmul__(cls, value: int) -> type[IArray[int]]: ...
+    
+    class IIntCData(ISimpleCData[int], metaclass=IIntCData_meta): ...
+    
+    class IFloatCData_meta(type(ISimpleCData)):
+        def __mul__(cls, value: int) -> type[IArray[float]]: ...
+        def __rmul__(cls, value: int) -> type[IArray[float]]: ...
+    
+    class IFloatCData(ISimpleCData[int], metaclass=IFloatCData_meta): ...
+    
+    class IBytesCData_meta(type(ISimpleCData)):
+        def __mul__(cls, value: int) -> type[IArray[bytes]]: ...
+        def __rmul__(cls, value: int) -> type[IArray[bytes]]: ...
+    
+    class IBytesCData(ISimpleCData[int], metaclass=IBytesCData_meta): ...
+    
+    class IStrCData_meta(type(ISimpleCData)):
+        def __mul__(cls, value: int) -> type[IArray[str]]: ...
+        def __rmul__(cls, value: int) -> type[IArray[str]]: ...
+    
+    class IStrCData(ISimpleCData[int], metaclass=IStrCData_meta): ...
+    
+    class BYTE(IIntCData): ...
+    class WORD(IIntCData): ...
+    class DWORD(IIntCData): ...
+    class CHAR(IBytesCData): ...
+    class WCHAR(IStrCData): ...
+    class UINT(IIntCData): ...
+    class INT(IIntCData): ...
+    class DOUBLE(IFloatCData): ...
+    class FLOAT(IFloatCData): ...
+    class BOOLEAN(IIntCData): ...
+    class BOOL(IIntCData): ...
+    class ULONG(IIntCData): ...
+    class LONG(IIntCData): ...
+    class USHORT(IIntCData): ...
+    class SHORT(IIntCData): ...
+    class LARGE_INTEGER(IIntCData): ...
+    class ULARGE_INTEGER(IIntCData): ...
+    class LPVOID(IIntCData): ...
+    class LPCVOID(IIntCData): ...
+    class HANDLE(IIntCData): ...
+    class WPARAM(IIntCData): ...
+    class LPARAM(IIntCData): ...
 else:
-    WPARAM = c_ulonglong
-    LPARAM = c_longlong
+    BYTE = c_ubyte
+    WORD = c_ushort
+    DWORD = c_ulong
+    CHAR = c_char
+    WCHAR = c_wchar
+    UINT = c_uint
+    INT = c_int
+    DOUBLE = c_double
+    FLOAT = c_float
+    BOOLEAN = BYTE
+    BOOL = c_long
+    ULONG = c_ulong
+    LONG = c_long
+    USHORT = c_ushort
+    SHORT = c_short
+    LARGE_INTEGER = c_longlong
+    ULARGE_INTEGER = c_ulonglong
+    LPCVOID = LPVOID = c_void_p
+    if sizeof(c_void_p) == 4:
+        WPARAM = c_ulong
+        LPARAM = c_long
+    else:
+        WPARAM = c_ulonglong
+        LPARAM = c_longlong
+    HANDLE = c_void_p
 ATOM = WORD
 LANGID = WORD
 COLORREF = DWORD
 LGRPID = DWORD
 LCTYPE = DWORD
 LCID = DWORD
-HANDLE = c_void_p
 HACCEL = HANDLE
 HBITMAP = HANDLE
 HBRUSH = HANDLE
@@ -155,23 +225,31 @@ class MSG(CStructure):
 _PWCH = PTRD(WCHAR)
 _PCH = PTRD(CHAR)
 
-class LPWSTR(c_wchar_p):
-    from_param = c_wchar_p.from_param
-    
-    def __getitem__(self, i: int) -> str:
-        return i_cast(addressof(self), _PWCH)[i]
-    
-    def __setitem__(self, i: int, c: str):
-        i_cast(addressof(self), _PWCH)[i] = c
-    
-class LPSTR(c_char_p):
-    from_param = c_char_p.from_param
-    
-    def __getitem__(self, i: int) -> int:
-        return i_cast(addressof(self), _PCH)[i][0]
-    
-    def __setitem__(self, i: int, c: bytes):
-        i_cast(addressof(self), _PCH)[i] = c
+if TYPE_CHECKING:
+    class LPWSTR(IStrCData):
+        def __getitem__(self, i: int) -> str: ...
+        def __setitem__(self, i: int, c: str): ...
+    class LPSTR(IBytesCData):
+        def __getitem__(self, i: int) -> str: ...
+        def __setitem__(self, i: int, c: bytes): ...
+else:
+    class LPWSTR(c_wchar_p):
+        from_param = c_wchar_p.from_param
+        
+        def __getitem__(self, i: int) -> str:
+            return i_cast(addressof(self), _PWCH)[i]
+        
+        def __setitem__(self, i: int, c: str):
+            i_cast(addressof(self), _PWCH)[i] = c
+        
+    class LPSTR(c_char_p):
+        from_param = c_char_p.from_param
+        
+        def __getitem__(self, i: int) -> int:
+            return i_cast(addressof(self), _PCH)[i][0]
+        
+        def __setitem__(self, i: int, c: bytes):
+            i_cast(addressof(self), _PCH)[i] = c
 
 LPCOLESTR = LPOLESTR = OLESTR = LPCWSTR = LPWSTR
 LPCSTR = LPSTR
@@ -217,9 +295,7 @@ class WIN32_FIND_DATAW(CStructure):
                 ("cAlternateFileName", WCHAR * 14)]
 
 from typing import overload, Any, Type
-        
-import ctypes.wintypes
-        
+
 LPBOOL = PBOOL = PTR(BOOL)
 PBOOLEAN = LPBOOLEAN = PTR(BOOLEAN)
 LPBYTE = PBYTE = PTR(BYTE)
@@ -258,33 +334,45 @@ LPFILETIME = PFILETIME
 
 import sys
 
-def pointer(obj: WT, /) -> IPointer[WT]: ...
+def pointer(obj: WT) -> IPointer[WT]: ...
+def create_string_buffer(init: int | bytes, size: int | None = None) -> ICharArray: ...
+def create_unicode_buffer(init: int | str, size: int | None = None) -> IWideCharArray: ...
 
-pointer = _pointer
+if not TYPE_CHECKING:
+    pointer = _pointer
+    create_string_buffer = _create_string_buffer
+    create_unicode_buffer = _create_unicode_buffer
 
 if cpreproc.pragma_once("_BASETSD_H_"):
-    INT8 = c_int8
+    if TYPE_CHECKING:
+        class INT8(IIntCData): ...
+        class INT16(IIntCData): ...
+        class INT32(IIntCData): ...
+        class INT64(IIntCData): ...
+        class UINT8(IIntCData): ...
+        class UINT16(IIntCData): ...
+        class UINT32(IIntCData): ...
+        class UINT64(IIntCData): ...
+        class LONGLONG(IIntCData): ...
+        class ULONGLONG(IIntCData): ...
+    else:
+        INT8 = c_int8
+        INT16 = c_int16
+        INT32 = c_int32
+        INT64 = c_int64
+        UINT8 = c_uint8
+        UINT16 = c_uint16
+        UINT32 = c_uint32
+        UINT64 = c_uint64
+        LONGLONG = c_longlong
+        ULONGLONG = c_ulonglong
     PINT8 = POINTER(INT8)
-    
-    INT16 = c_int16
     PINT16 = POINTER(INT16)
-    
-    INT32 = c_int32
     PINT32 = POINTER(INT32)
-    
-    INT64 = c_int64
     PINT64 = POINTER(INT64)
-    
-    UINT8 = c_uint8
     PUINT8 = POINTER(UINT8)
-    
-    UINT16 = c_uint16
     PUINT16 = POINTER(UINT16)
-    
-    UINT32 = c_uint32
     PUINT32 = POINTER(UINT32)
-    
-    UINT64 = c_uint64
     PUINT64 = POINTER(UINT64)
     
     LONG32 = INT
@@ -300,8 +388,6 @@ if cpreproc.pragma_once("_BASETSD_H_"):
 
     ADDRESS_TAG_BIT = 0x40000000000
 
-    LONGLONG = c_longlong
-    ULONGLONG = c_ulonglong
     PLONGLONG = PTR(LONGLONG)
     PULONGLONG = PTR(ULONGLONG)
 
@@ -314,26 +400,40 @@ if cpreproc.pragma_once("_BASETSD_H_"):
     HALF_PTR = INT
     PHALF_PTR = PINT
 
-    HandleToULong = lambda h: ULONG(h.value)
-    HandleToLong = lambda h: LONG(h.value)
+    def HandleToULong(h: int) -> int:
+        return ULONG(PtrUtil.get_address(h)).value
+    def HandleToLong(h: int) -> int:
+        return LONG(PtrUtil.get_address(h)).value
     
-    ULongToHandle = lambda ul: cast(ul, HANDLE)
-    LongToHandle = lambda h: cast(h, HANDLE)
+    def ULongToHandle(ul: int) -> int:
+        return PtrUtil.get_address(ul)
+    def LongToHandle(h: int) -> int:
+        return PtrUtil.get_address(h)
     
-    PtrToUlong = lambda p: ULONG(cast(p, LPVOID).value)
-    PtrToLong = lambda p: LONG(cast(p, LPVOID).value)
+    def PtrToUlong(p: int) -> int:
+        return ULONG(PtrUtil.get_address(p)).value
+    def PtrToLong(p: int) -> int:
+        return LONG(PtrUtil.get_address(p)).value
     
-    PtrToUint = lambda p: UINT(cast(p, LPVOID).value)
-    PtrToInt = lambda p: INT(cast(p, LPVOID).value)
+    def PtrToUint(p: int) -> int:
+        return UINT(PtrUtil.get_address(p)).value
+    def PtrToInt(p: int) -> int:
+        return INT(PtrUtil.get_address(p)).value
     
-    PtrToUshort = lambda p: USHORT(cast(p, LPVOID).value)
-    PtrToShort = lambda p: SHORT(cast(p, LPVOID).value)
+    def PtrToUshort(p: int) -> int:
+        return USHORT(PtrUtil.get_address(p)).value
+    def PtrToShort(p: int) -> int:
+        return SHORT(PtrUtil.get_address(p)).value
     
-    IntToPtr = lambda i: cast(i, LPVOID)
-    UIntToPtr = lambda i: cast(i, LPVOID)
+    def IntToPtr(i: int) -> int:
+        return PtrUtil.get_address(i)
+    def UIntToPtr(i: int) -> int:
+        return PtrUtil.get_address(i)
 
-    LongToPtr = lambda i: cast(i, LPVOID)
-    ULongToPtr = lambda i: cast(i, LPVOID)
+    def LongToPtr(i: int) -> int:
+        return PtrUtil.get_address(i)
+    def ULongToPtr(i: int) -> int:
+        return PtrUtil.get_address(i)
 
     LONG64 = INT64
     PLONG64 = POINTER(LONG64)

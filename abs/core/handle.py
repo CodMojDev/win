@@ -32,6 +32,9 @@ from .geom import *
 # Date convert utility
 import datetime
 
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer
+
 class BitGroup:
     value: int
     
@@ -469,13 +472,11 @@ class DC(Handle):
             return complexity
     
     class TransactSelect:
-        dc: 'DC'
         n: Any
         f: Callable[[Any], Any]
         v: Any
         
-        def __init__(self, dc: 'DC', n: Any, f: Callable[[Any], Any]):
-            self.dc = dc
+        def __init__(self, n: Any, f: Callable[[Any], Any]):
             self.f = f
             self.n = n
             self.v = None
@@ -677,7 +678,7 @@ class DC(Handle):
         """
         Set the text color (context manager).
         """
-        return self.TransactSelect(self, color, self.set_text_color)
+        return self.TransactSelect(color, self.set_text_color)
     
     @property
     def bk_color(self) -> 'Color.BGR':
@@ -704,7 +705,7 @@ class DC(Handle):
         """
         Set the background color (context manager).
         """
-        return self.TransactSelect(self, color, self.set_bk_color)
+        return self.TransactSelect(color, self.set_bk_color)
     
     @property
     def bk_mode(self) -> int:
@@ -731,7 +732,7 @@ class DC(Handle):
         """
         Set the background mode (context manager).
         """
-        return self.TransactSelect(self, mode, self.set_bk_mode)
+        return self.TransactSelect(mode, self.set_bk_mode)
     
     @property
     def text_align(self) -> int:
@@ -758,7 +759,7 @@ class DC(Handle):
         """
         Set the text align (context manager).
         """
-        return self.TransactSelect(self, text_align, self.set_text_align)
+        return self.TransactSelect(text_align, self.set_text_align)
     
     def bit_blt(self, dstX: int, dstY: int, srcX: int, srcY: int, 
                 width: int, height: int, srcHdc: int | HDC, rop: int):
@@ -1328,7 +1329,7 @@ class DC(Handle):
         """
         Set graphics mode (context manager).
         """
-        return self.TransactSelect(self, graphics_mode, self.set_graphics_mode)
+        return self.TransactSelect(graphics_mode, self.set_graphics_mode)
 
     def arc(self, rect: Rect, x1: int, y1: int, x2: int, y2: int):
         """
@@ -1438,7 +1439,7 @@ class DC(Handle):
         """
         Set arc direction (clockwise or counter-clockwise) (context manager).
         """
-        return self.TransactSelect(self, arc_direction, self.set_arc_direction)
+        return self.TransactSelect(arc_direction, self.set_arc_direction)
 
     @property
     def stretch_blt_mode(self) -> int:
@@ -1462,7 +1463,7 @@ class DC(Handle):
         """
         Set StretchBlt mode (context manager).
         """
-        return self.TransactSelect(self, stretch_blt_mode, self.set_stretch_blt_mode)
+        return self.TransactSelect(stretch_blt_mode, self.set_stretch_blt_mode)
 
     def alpha_blend(self, dest: RECT, source: RECT, source_dc: int | HANDLE, 
                     blend_function: BLENDFUNCTION = BLENDFUNCTION(AC_SRC_OVER, 0, 255, AC_SRC_ALPHA)):
@@ -1520,7 +1521,7 @@ class DC(Handle):
         """
         Set the mapping mode (context manager).
         """
-        return self.TransactSelect(self, map_mode, self.set_map_mode)
+        return self.TransactSelect(map_mode, self.set_map_mode)
     
     def fill_ex(self, rect: Rect, color: int | Color.IConvertibleColor):
         """
@@ -1544,6 +1545,86 @@ class DC(Handle):
                 with self.set_bk_color_ex(_COLOR_TO_BGR(color)):
                     self.text_out(0, 0, '', ETO_OPAQUE, rect)
                 self.bit_blt(rect.top, rect.left, 0, 0, rect.width, rect.height, mem_dc, SRCCOPY)
+                
+    @property
+    def brush(self) -> TUnion['Brush', None]:
+        return Brush.foreign_owner(GetCurrentObject(self, OBJ_BRUSH))
+    
+    def set_brush(self, brush: int | HANDLE) -> TUnion['Brush', None]:
+        """
+        Set current brush.
+        """
+        return Brush.foreign_owner(SelectObject(self, brush))
+    
+    @brush.setter
+    def brush(self, brush: int | HANDLE):
+        self.set_brush(brush)
+    
+    def set_brush_ex(self, brush: int | HANDLE) -> TransactSelect:
+        """
+        Set current brush (context manager).
+        """
+        return self.TransactSelect(brush, self.set_brush)
+                
+    @property
+    def pen(self) -> TUnion['Pen', None]:
+        return Pen.foreign_owner(GetCurrentObject(self, OBJ_PEN))
+    
+    def set_pen(self, pen: int | HANDLE) -> TUnion['Pen', None]:
+        """
+        Set current pen.
+        """
+        return Pen.foreign_owner(SelectObject(self, pen))
+    
+    @pen.setter
+    def pen(self, pen: int | HANDLE):
+        self.set_pen(pen)
+    
+    def set_pen_ex(self, pen: int | HANDLE) -> TransactSelect:
+        """
+        Set current pen (context manager).
+        """
+        return self.TransactSelect(pen, self.set_pen)
+                
+    @property
+    def font(self) -> TUnion['Font', None]:
+        return Font.foreign_owner(GetCurrentObject(self, OBJ_FONT))
+    
+    def set_font(self, font: int | HANDLE) -> TUnion['Font', None]:
+        """
+        Set current font.
+        """
+        return Font.foreign_owner(SelectObject(self, font))
+    
+    @font.setter
+    def font(self, font: int | HANDLE):
+        self.set_font(font)
+    
+    def set_font_ex(self, font: int | HANDLE) -> TransactSelect:
+        """
+        Set current font (context manager).
+        """
+        return self.TransactSelect(font, self.set_font)
+    
+    @property
+    def bitmap(self) -> TUnion['Bitmap', None]:
+        return Bitmap.foreign_owner(GetCurrentObject(self, OBJ_BITMAP))
+    
+    def set_bitmap(self, bitmap: int | HANDLE) -> TUnion['Bitmap', None]:
+        """
+        Set current bitmap.
+        """
+        return Bitmap.foreign_owner(SelectObject(self, bitmap))
+    
+    @bitmap.setter
+    def bitmap(self, bitmap: int | HANDLE):
+        self.set_bitmap(bitmap)
+    
+    def set_bitmap_ex(self, bitmap: int | HANDLE) -> TransactSelect:
+        """
+        Set current bitmap (context manager).
+        """
+        return self.TransactSelect(bitmap, self.set_bitmap)
 
 class Monitor(HMONITOR):
     @classmethod
@@ -1676,6 +1757,32 @@ class Pen(GDIObjectHandle):
         if not pen.value:
             raise WinException()
         return pen
+    
+    @property
+    def color(self) -> Color.BGR:
+        color = GetDCPenColor(self)
+        if color == CLR_INVALID:
+            raise WinException()
+        return Color.BGR(color)
+    
+    def set_color(self, color: int | Color.IConvertibleColor) -> Color.BGR:
+        """
+        Set pen color.
+        """
+        previous = SetDCPenColor(self, _COLOR_TO_BGR(color))
+        if previous == CLR_INVALID:
+            raise WinException()
+        return Color.BGR(previous)
+    
+    def set_color_ex(self, color: int | Color.IConvertibleColor) -> DC.TransactSelect:
+        """
+        Set pen color (context manager).
+        """
+        return DC.TransactSelect(color, self.set_color)
+    
+    @color.setter
+    def color(self, color: int | Color.IConvertibleColor):
+        self.set_color(color)
 
 class Brush(GDIObjectHandle):
     """
@@ -1688,7 +1795,6 @@ class Brush(GDIObjectHandle):
         """
         Create the brush.
         """
-        
         brush = Brush()
         if hatch is None:
             brush.value = CreateSolidBrush(_COLOR_TO_BGR(color))
@@ -1697,6 +1803,32 @@ class Brush(GDIObjectHandle):
         if not brush.value:
             raise WinException()
         return brush
+    
+    @property
+    def color(self) -> Color.BGR:
+        color = GetDCBrushColor(self)
+        if color == CLR_INVALID:
+            raise WinException()
+        return Color.BGR(color)
+    
+    def set_color(self, color: int | Color.IConvertibleColor) -> Color.BGR:
+        """
+        Set brush color.
+        """
+        previous = SetDCBrushColor(self, _COLOR_TO_BGR(color))
+        if previous == CLR_INVALID:
+            raise WinException()
+        return Color.BGR(previous)
+    
+    def set_color_ex(self, color: int | Color.IConvertibleColor) -> DC.TransactSelect:
+        """
+        Set brush color (context manager).
+        """
+        return DC.TransactSelect(color, self.set_color)
+    
+    @color.setter
+    def color(self, color: int | Color.IConvertibleColor):
+        self.set_color(color)
         
 class PatternBrush(GDIObjectHandle):
     """
@@ -2693,6 +2825,14 @@ class Bitmap(GDIObjectHandle):
         memory.memory_size = size
         
         return cls(hBitmap)
+    
+    @classmethod
+    def from_memory(cls, width: int, height: int, bits: TUnion['ReadableBuffer', io.BytesIO]) -> Self:
+        if isinstance(bits, io.BytesIO):
+            bits = bits.read()
+        else:
+            bits = bytes(bits)
+        return cls.create(width, height, bits=bits)
 
 class PaintDC(DC):
     """

@@ -143,6 +143,7 @@ class Dialog(Window):
             app = Application()
             app.modeless_dialogs.append(self.value)
             app.windows += 1
+            app.notify()
     
     def launch(self) -> int:
         """

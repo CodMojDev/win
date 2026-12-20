@@ -16,8 +16,22 @@ def AtlAxAttachControl(pControl: IPointer[IUnknown], hWnd: int, ppUnkContainer: 
 def AtlAxGetHost(h: int, pp: IDoublePtr[IUnknown]) -> int: ...
 
 @atl.foreign(HRESULT, LPCOLESTR, HWND, LPSTREAM, PVOID, PVOID, REFIID, LPUNKNOWN, intermediate_method=True)
-def AtlAxCreateControlEx(lpszName: WT_LPWSTR, hWnd: WT_HANDLE, pStream: IPointer[IStream], ppUnkContainer: IDoublePtr[IUnknown], ppUnkControl: IDoublePtr[IUnknown], iidSink: IID, punkSink: IPointer[IUnknown], **kwargs) -> int:
+def AtlAxCreateControlEx(lpszName: WT_LPWSTR, hWnd: WT_HANDLE, pStream: IPointer[IStream], ppUnkContainer: IDoublePtr[IUnknown], ppUnkControl: IDoublePtr[IUnknown], iidSink: IID = IID_NULL, punkSink: IPointer[IUnknown] = NULL, **kwargs) -> int:
     return delegate(lpszName, hWnd, pStream, ppUnkContainer, ppUnkControl, iidSink.ref(), punkSink)
+
+x_atl = get_win_library('atl110.dll')
+if isinstance(x_atl, NullLibrary):
+    x_atl = get_win_library('atl100.dll')
+    if isinstance(x_atl, NullLibrary):
+        x_atl = get_win_library('atl90.dll')
+        if isinstance(x_atl, NullLibrary):
+            x_atl = get_win_library('atl80.dll')
+            if isinstance(x_atl, NullLibrary):
+                x_atl = get_win_library('atl70.dll')
+
+@x_atl.foreign(HRESULT, LPCOLESTR, HWND, LPSTREAM, PVOID, PVOID, REFIID, LPUNKNOWN, BSTR, intermediate_method=True)
+def AtlAxCreateControlLicEx(lpszName: WT_LPWSTR, hWnd: WT_HANDLE, pStream: IPointer[IStream], ppUnkContainer: IDoublePtr[IUnknown], ppUnkControl: IDoublePtr[IUnknown], iidSink: IID = IID_NULL, punkSink: IPointer[IUnknown] = NULL, bstrLic: WT_LPWSTR = NULL, **kwargs) -> int:
+    return delegate(lpszName, hWnd, pStream, ppUnkContainer, ppUnkControl, iidSink.ref(), punkSink, bstrLic)
 
 class AxHost(Control):
     """
@@ -32,7 +46,7 @@ class AxHost(Control):
     _stream: IStream | None
     _sink: tuple[IT, type[IT]] | None
     
-    def __init__(self, clsid: str | CLSID | None, width: int, height: int, parent: int | HWND, identifier: int | HMENU, stream: IStream | None = None, sink: tuple[IT, type[IT]] | None = None):
+    def __init__(self, clsid: str | CLSID | None, width: int, height: int, parent: int | HWND, identifier: int | HMENU, stream: IStream | None = None, sink: tuple[IT, type[IT]] | None = None, license: str | None = None):
         super().__init__(parent, identifier)
         self._width = width
         self._height = height
@@ -45,6 +59,7 @@ class AxHost(Control):
                 raise TypeError(f"'sink' argument must be a tuple or a list, not '{type(sink).__qualname__}'")
             sink[0].AddRef()
         self._sink = sink
+        self._license = license
         self.class_name = 'AtlAxWin'
         if not AxHost.ATLAXWIN_INITED:
             AtlAxWinInit()
@@ -63,7 +78,12 @@ class AxHost(Control):
                 stm = NULL
             else:
                 stm = self._stream.ref()
-            hr = AtlAxCreateControlEx(str(self._clsid), self, stm, NULL, NULL, sink_iid, sink)
+            if is_null(AtlAxCreateControlLicEx):
+                hr = AtlAxCreateControlEx(str(self._clsid), self, stm, NULL, NULL, sink_iid, sink)
+            else:
+                bstrLic = BSTR.new(self._license)
+                hr = AtlAxCreateControlLicEx(str(self._clsid), self, stm, NULL, NULL, sink_iid, sink, bstrLic)
+                bstrLic.free()
             if self._stream is not None:
                 self._stream.Release()
                 self._stream = None

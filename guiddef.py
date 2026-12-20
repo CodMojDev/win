@@ -1,7 +1,3 @@
-###################
-# IN CONSTRUCTION
-###################
-
 from .basetsd import *
 
 from . import cpreproc
@@ -11,5 +7,5 @@ from .defbase import *
 from .com.guid import *
 
 if cpreproc.pragma_once("GUID_DEFINED"):
-    DEFINE_OLEGUID = lambda l, w1, w2: GUID(f"{str(l).zfill(8)}-{str(w1).zfill(4)}-{str(w2).zfill(4)}-C000000000046")
-    if cpreproc.pragma_once("_GUIDDEF_H_"): ...
+    def DEFINE_OLEGUID(l: int, w1: int, w2: int) -> GUID:
+        return GUID.string(f"{hex(l)[2:].zfill(8)}-{hex(w1)[2:].zfill(4)}-{hex(w2)[2:].zfill(4)}-C000000000046")

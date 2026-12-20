@@ -199,6 +199,8 @@ def _cpreproc_init():
         if dwVersion < 0x80000000:
             dwBuild = HIWORD(dwVersion)
             define("_BUILD", dwBuild)
+        else:
+            define("_BUILD", 0)
         winver = MAKEWORD(HIBYTE(LOWORD(dwVersion)), LOBYTE(LOWORD(dwVersion)))
     define("_WINVER", winver)
 

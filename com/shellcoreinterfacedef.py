@@ -1809,19 +1809,19 @@ class IShellItemArray(IUnknown):
     virtual_table.build()
 
 if WIN32_IE >= WIN32_IE_IE70:
-    @shell32.foreign(HRESULT, PITEMID_CHILD, PTR(IShellFolder), UINT, PTR(PITEMID_CHILD))
-    def SHCreateShellItemArray(pidlParent: IPointer[ITEMID_CHILD], psf: IPointer[IShellFolder], cidl: int, ppidl: IDoublePtr[ITEMID_CHILD]) -> int: ...
+    @shell32.foreign(HRESULT, PITEMID_CHILD, PTR(IShellFolder), UINT, PTR(PITEMID_CHILD), PVOID)
+    def SHCreateShellItemArray(pidlParent: IPointer[ITEMID_CHILD], psf: IPointer[IShellFolder], cidl: int, ppidl: IDoublePtr[ITEMID_CHILD], ppv: WT_ADDRLIKE) -> int: ...
 
-    @shell32.foreign(HRESULT, LPDATAOBJECT, LPIID, intermediate_method = True)
-    def SHCreateShellItemArrayFromDataObject(pdo: IPointer[IDataObject], iid: IID, **kwargs) -> int:
-        return delegate(pdo, iid)
+    @shell32.foreign(HRESULT, LPDATAOBJECT, LPIID, PVOID, intermediate_method = True)
+    def SHCreateShellItemArrayFromDataObject(pdo: IPointer[IDataObject], iid: IID, ppv: WT_ADDRLIKE, **kwargs) -> int:
+        return delegate(pdo, iid, ppv, **kwargs)
 
-    @shell32.foreign(HRESULT, UINT, PTR(PITEMID_CHILD))
-    def SHCreateShellItemArrayFromIDLists(cidl: int, rgpidl: IDoublePtr[ITEMID_CHILD]) -> int: ...
+    @shell32.foreign(HRESULT, UINT, PTR(PITEMID_CHILD), PVOID)
+    def SHCreateShellItemArrayFromIDLists(cidl: int, rgpidl: IDoublePtr[ITEMID_CHILD], ppv: WT_ADDRLIKE) -> int: ...
 
-    @shell32.foreign(HRESULT, PTR(IShellItem), LPIID, intermediate_method = True)
-    def SHCreateShellItemArrayFromShellItem(psi: IPointer[IShellItem], iid: IID, **kwargs) -> int:
-        return delegate(psi, iid)
+    @shell32.foreign(HRESULT, PTR(IShellItem), LPIID, PVOID, intermediate_method = True)
+    def SHCreateShellItemArrayFromShellItem(psi: IPointer[IShellItem], iid: IID, ppv: WT_ADDRLIKE, **kwargs) -> int:
+        return delegate(psi, iid, ppv, **kwargs)
 
 
 class IInitializeWithItem(IUnknown):

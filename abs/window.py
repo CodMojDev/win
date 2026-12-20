@@ -1357,7 +1357,14 @@ WSMT_DEFAULTSUBCLASS = 6
 
 # WinAbs Window Messages Range
 WM_ABSFIRST = WM_USER + 777
+WM_ABSGETWINDOWID = WM_USER + 777
 WM_ABSLAST  = WM_USER + 800
+
+# WinAbs Window ID
+WINDOW_ID_BASE = 0x10000000
+WINDOW_ID_COMMON = 0
+WINDOW_ID_CONTROL = 1
+WINDOW_ID_USER_BASE = 0x40
 
 class Window(Abs.Object, HWND):
     """
@@ -1645,6 +1652,7 @@ class Window(Abs.Object, HWND):
     class_style: int
     last_message: MSG
     pending_messages: list[tuple[int, int, int, int]]
+    abs_window_id: int
     _timers: dict[int, FARPROC]
     _subclasses: dict[Callable[[int, int, int, int], int], FARPROC]
     _class_name: str | None
@@ -1789,8 +1797,8 @@ class Window(Abs.Object, HWND):
             self._class_name = None
             self.class_style = 0
             self._background_brush = (COLOR_WINDOW + 1)
-            self._cursor = None
-            self._icon = None
+            self._cursor = Sentinel
+            self._icon = Sentinel
             self._small_icon = None
             self.last_message = MSG()
             self.pending_messages = []
@@ -1801,23 +1809,27 @@ class Window(Abs.Object, HWND):
             
             # timer callback cache
             self._timers = {}
+            
+            # WinAbs Window ID
+            self.abs_window_id = WINDOW_ID_COMMON
     
     def on_fully_created(self):
         pass
     
     def Window_on_nc_destroy(self):
-        # uninitialize Buffered Paint Manager
-        BufferedPaintManager.uninit()
         # notify the application cycle what one of application-hosted windows is destroyed
         app = WindowLoopUnit.current(running=False)
         app.windows -= 1
         app.notify()
+        # remove window from Foreign Windows Cache
+        try:
+            del Window._foreign_cache[self.value]
+        except: pass
         
     def Window_on_create(self):
-        # initialize Buffered Paint Manager
-        BufferedPaintManager.init()
         app = WindowLoopUnit.current(running=False)
         app.windows += 1 # add the application cycle windows count
+        app.notify()
         return True
     
     @property
@@ -2017,9 +2029,9 @@ class Window(Abs.Object, HWND):
         wcex = WNDCLASSEXW()
         wcex.cbSize = wcex.size()
         # standard icon/cursor loading
-        if self._icon is None:
+        if self._icon is Sentinel:
             self._icon = self.WINABS_ICON
-        if self._cursor is None:
+        if self._cursor is Sentinel:
             self._cursor = Cursor.load(IDC_ARROW)
         # visual setting
         wcex.hbrBackground = self._background_brush
@@ -2033,8 +2045,19 @@ class Window(Abs.Object, HWND):
         
         # install the class window procedure
         self.pfnWndProc = wcex.lpfnWndProc = WNDPROC(self.window_proc)
-        # construct the unique class name
-        class_name = f'Win-Abs/Class:{wcex.style}:{wcex.hIcon}:{wcex.hIconSm}:{wcex.hCursor}:{wcex.hbrBackground}:{PtrUtil.get_address(wcex.lpfnWndProc)}:{wcex.cbClsExtra}:{wcex.cbWndExtra}:{wcex.hInstance}'
+        if self._class_name is None:
+            # construct the unique class name
+            class_name = (f'Win-Abs/Class'
+                          f':{wcex.style}'
+                          f':{wcex.hIcon}'
+                          f':{wcex.hIconSm}'
+                          f':{wcex.hCursor}'
+                          f':{wcex.hbrBackground}'
+                          f':{PtrUtil.get_address(wcex.lpfnWndProc)}'
+                          f':{wcex.cbClsExtra}'
+                          f':{wcex.hInstance}')
+        else:
+            class_name = self._class_name
         wcex.lpszClassName = class_name
         # check the registration result
         atom = RegisterClassEx(wcex.ref())
@@ -2042,9 +2065,10 @@ class Window(Abs.Object, HWND):
             code = GetLastError()
             if code != ERROR_CLASS_ALREADY_EXISTS:
                 raise WinException(code)
-            atom = None
-        else:
-            atom = Atom.foreign_owner(atom, local=True)
+            atom = ATOM(GetClassInfoExW(wcex.hInstance, wcex.lpszClassName, wcex.ref())).value
+            if not atom:
+                raise WinException()
+        atom = Atom.foreign_owner(atom, local=True)
         
         self._class_name = class_name
         return atom
@@ -2363,12 +2387,12 @@ class Window(Abs.Object, HWND):
             self.value = 0 # set the window handle to null
             return 0
         elif msg == WM_NCPAINT: # non-client area paint
-            region = Region.foreign_owner(wParam) # create Region from wParam
             if wParam == 1:
                 with DC.window(self) as dc: # get the window DC
                     # call the handler
                     result = self.on_nc_paint(dc, None)
             else:
+                region = Region.foreign_owner(wParam) # create Region from wParam
                 # todo: GetDCEx with region is breaking non-client display
                 with DC.window(self) as dc: # get the window DC
                     # call the handler
@@ -2757,6 +2781,8 @@ class Window(Abs.Object, HWND):
                 # return font
                 return value.value if isinstance(value, HANDLE) else value
             # otherwise let it fallback
+        elif msg == WM_ABSGETWINDOWID: # get WinAbs Window ID
+            return WINDOW_ID_BASE | self.abs_window_id
         else:
             # unknown window message received
             result = self.on_unknown_message.execute(hwnd, msg, wParam, lParam) # trying to call all unknown message handlers
@@ -4196,6 +4222,9 @@ class ThreadLoopUnit:
         # check if window is foreign, when it is not allowed to "launch" its event loop
         if self.foreign:
             raise RuntimeError('Not allowed to run event cycle on foreign thread loop.')
+        # check on_launched callback result
+        if not self.on_launched():
+            return False
         
         def hook(nCode: int, wParam: int, lParam: int) -> int:
             for hook in self.windows_hooks:
@@ -4262,6 +4291,12 @@ class ThreadLoopUnit:
         Set this Thread loop unit current.
         """
         self.ALL_LOOPS[self.thread_id] = self
+        
+    def on_launched(self) -> bool:
+        """
+        Thread loop unit had launched.
+        """
+        return True
 
 class WindowLoopUnit(ThreadLoopUnit):
     """
@@ -4271,8 +4306,9 @@ class WindowLoopUnit(ThreadLoopUnit):
     modeless_dialogs: list[int | HWND]
     accelerator_tables: list[AcceleratorTable]
     windows: int
+    infinite: bool
     
-    def __init__(self, thread_id: int | None = None):
+    def __init__(self, thread_id: int | None = None, infinite: bool = False):
         # call ThreadLoopUnit constructor
         super().__init__(thread_id)
         
@@ -4280,19 +4316,21 @@ class WindowLoopUnit(ThreadLoopUnit):
         self.modeless_dialogs = []
         self.accelerator_tables = []
         self.windows = 0
+        self.infinite = infinite
             
     def notify(self):
         """
         Notify the window loop about windows count changed.
         """
-        if not self.windows:
+        if not self.infinite and self.windows < 0:
             self.running = False
     
     def hook(self, hwnd: int | HWND, procedure: Callable[[MSG], None], message: int=None):
         """
         Hook the message (or all messages) from the providen window.
         """
-        if isinstance(hwnd, HWND): hwnd = hwnd.value
+        if isinstance(hwnd, HWND):
+            hwnd = hwnd.value
         
         if message is not None:
             def on_message_handler(msg: MSG):
@@ -4323,6 +4361,9 @@ class WindowLoopUnit(ThreadLoopUnit):
                     dispatch = False # if true, don't dispatch the message into main cycle
                     break
         return dispatch
+    
+    def on_launched(self) -> bool:
+        return self.infinite or self.windows > 0
 
 class Application(WindowLoopUnit):
     """
@@ -4475,6 +4516,7 @@ class Control(Window):
     
     def __init__(self, parent: int | HWND=None, identifier: int | HMENU=None, **kwargs):
         super().__init__()
+        self.abs_window_id = WINDOW_ID_CONTROL
         self._style = WS_VISIBLE
         if parent is not None:
             self._style |= WS_CHILD
